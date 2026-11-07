@@ -12,6 +12,9 @@
       content="Plastic Soldiers: Backyard War — artilharia por turnos com soldadinhos de plastico, em pixel art de Game Boy Advance."
     />
     <title>Plastic Soldiers: Backyard War</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -985,6 +988,61 @@
       #fuel{display:none !important}
       .sh.dim{opacity:.45}
       #skip{position:absolute;right:6px;bottom:6px;font-size:7px;color:#fff;background:rgba(0,0,0,.55);padding:5px 7px;border-radius:4px;display:none;pointer-events:none;z-index:15}
+      /* ---------- album de figurinhas ---------- */
+      .stkgrid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+        gap: 6px;
+        margin: 6px 0 10px;
+      }
+      .stk {
+        position: relative;
+        font-size: 5px;
+        line-height: 1.4;
+        color: #504030;
+        text-align: center;
+      }
+      .stk canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        image-rendering: pixelated;
+        border-radius: 4px;
+      }
+      .stk b {
+        position: absolute;
+        top: 3px;
+        right: 4px;
+        font-size: 6px;
+        color: #fff;
+        background: #384850;
+        border-radius: 3px;
+        padding: 1px 2px;
+      }
+      .stk i {
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        font-style: normal;
+        font-size: 6px;
+        color: #fff;
+        background: #d03030;
+        border-radius: 3px;
+        padding: 1px 2px;
+      }
+      .stk-dourado canvas {
+        box-shadow: 0 0 6px #f0c040;
+      }
+      .stk-transparente canvas {
+        box-shadow: 0 0 6px #80d0ff;
+      }
+      .stk-derretido canvas {
+        box-shadow: 0 0 6px #f07040;
+      }
+      .stkpack {
+        grid-template-columns: repeat(auto-fill, minmax(56px, 72px));
+        justify-content: center;
+      }
     </style>
   </head>
   <body>

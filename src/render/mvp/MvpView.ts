@@ -18,6 +18,8 @@ import { AIR, DIRT, GRASS, STEEL, SCORCH, SAND, WOOD, TILE, BRICK } from '../../
 import { colorFor as coreColorFor } from '../../core/colors';
 import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
+import { drawBoss } from '../bossArt';
+import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
 import { activeUnit as coreActive, isCpu, startTurn } from '../../core/turns';
 import { muzzle as coreMuzzle, raycast as coreRaycast, makeProj as coreMakeProj, stepProj as coreStepProj } from '../../core/physics';
@@ -321,6 +323,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     projs = w.projs.map((p) => Object.assign({}, p, { lock: p.lock !== undefined ? structs[p.lock] : undefined }));
     crates = w.crates.filter((c) => c.alive);
     vest = w.vest && w.vest.holder < 0 ? w.vest : null;
+    boss = w.boss && (w.boss.alive || w.boss.t < 240) ? w.boss : null;
     planes = w.planes; balls = w.balls; wets = w.wets; flames = w.flames; fires = w.fires; props = w.props; flags = w.flags;
     hide = w.hide ? Object.assign({}, w.hide, { occ: w.hide.occ >= 0 ? units[w.hide.occ] || null : null }) : null;
     const S = w.setup;
@@ -362,6 +365,29 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     cap(ix, py - 22, py - 3, 2, SK); ctx.fillStyle = SD; ctx.fillRect(ix - 1, py - 13, 3, 1); ctx.fillRect(ix - 1, py - 8, 3, 1); ctx.fillStyle = NL; ctx.fillRect(ix - 1, py - 4, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(ix - 1, py - 4, 1, 1);
     cap(tx, py - 24, py - 5, 2, SK); ctx.fillStyle = SD; ctx.fillRect(tx - 1, py - 14, 3, 1); ctx.fillStyle = NL; ctx.fillRect(tx - 1, py - 6, 3, 2); ctx.fillStyle = '#fff'; ctx.fillRect(tx - 1, py - 6, 1, 1);
     if (hose) { ctx.fillStyle = '#1e6a2a'; ctx.fillRect(ix - 1, py - 2, tx - ix + 3, 4); ctx.fillStyle = '#8a929c'; ctx.fillRect(ix - 3, py + 1, tx - ix + 7, 5); ctx.fillStyle = '#c8d0d8'; ctx.fillRect(ix - 2, py + 1, tx - ix + 5, 1); ctx.fillStyle = '#3a8a3a'; for (let y = -2; y < py - 20; y += 1) ctx.fillRect(px + 20 + Math.round(Math.sin(y * 0.08) * 3), y, 4, 1); }
+  }
+  // mao do irmao mais velho (a mesma arte da mao do setup); pisca quando apanha
+  function drawBigHand(cx, cy) {
+    const b = boss; if (b.flash > 0 && b.flash % 4 < 2) ctx.globalAlpha = 0.55;
+    drawHandAt(Math.round(b.x - cx - 7), Math.round(b.y - cy + 1), b.held >= 0 ? 0 : 1, b.x);
+    ctx.globalAlpha = 1;
+  }
+  // letras 3x5 para o nome do chefe (sem acento)
+  const ABC = { A: '010101111101101', B: '110101110101110', C: '011100100100011', D: '110101101101110', E: '111100110100111', F: '111100110100100', G: '011100101101011', H: '101101111101101', I: '111010010010111', J: '001001001101010', K: '101101110101101', L: '100100100100111', M: '101111111101101', N: '110101101101101', O: '010101101101010', P: '111101111100100', Q: '010101101110011', R: '110101110101101', S: '011100010001110', T: '111010010010010', U: '101101101101111', V: '101101101101010', W: '101101111111101', X: '101101010101101', Y: '101101010010010', Z: '111001010100111', ' ': '000000000000000' };
+  function drawWord(str, x, y, col) {
+    const txt = str.normalize('NFD').replace(/\p{Diacritic}/gu, '').toUpperCase();
+    ctx.fillStyle = col;
+    [...txt].forEach((ch, k) => { const p = ABC[ch]; if (!p) return; for (let i = 0; i < 15; i++) if (p[i] === '1') ctx.fillRect(x + k * 4 + (i % 3), y + ((i / 3) | 0), 1, 1); });
+  }
+  // vida do chefe no alto da tela
+  function drawBossBar() {
+    const b = boss, d = BOSSES[b.id], wd = 104, X = Math.round(VW / 2 - wd / 2 - 24), Y = 14;
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(X - 2, Y - 3, wd + 4, 13);
+    ctx.fillStyle = '#3a1010'; ctx.fillRect(X, Y + 5, wd, 4);
+    const k = Math.max(0, b.hp / b.max); ctx.fillStyle = k > 0.5 ? '#e83a3a' : k > 0.25 ? '#f08a20' : (frameN % 20 < 10 ? '#ffd040' : '#e83a3a'); ctx.fillRect(X, Y + 5, Math.round(wd * k), 4);
+    ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(X, Y + 5, Math.round(wd * k), 1);
+    if (b.id === 'robo' && !b.open) { ctx.fillStyle = '#5a8ad0'; ctx.fillRect(X, Y + 9, Math.round(wd * b.armor / 60), 1); }
+    drawWord(d.nome, X, Y - 1, '#ffe8a0');
   }
   let handFx = null;
   function startWinFx(uid, cb) {
@@ -511,11 +537,13 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawJets(cx, cy);
     drawProps(cx, cy);
     for (const c of crates) drawCrate(c, cx, cy);
+    if (boss && boss.id !== 'irmao') drawBoss(ctx, boss, boss.x - cx, boss.y - cy + 1, frameN);
     if (vest) drawVest(vest, cx, cy);
     for (const u of units) drawUnit(u, cx, cy);
     for (const b of balls) drawBall(b, cx, cy);
     drawFireStuff(cx, cy); drawTools(cx, cy);
     if (game.setup && game.setup.held) { const u = game.setup.held; composeUnit(u); const X = Math.round(u.x - cx), Y = Math.round(u.y - 16 - cy); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(frameN * 0.15) * 0.12); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -14, -8); ctx.restore(); }
+    if (boss && boss.id === 'irmao') drawBigHand(cx, cy);
     drawHand(cx, cy);
     drawHandFx(cx, cy);
     drawTargeting(cx, cy);
@@ -568,6 +596,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const p of pops) if (p.txt) drawNum(p.txt, p.x - cx, p.y - cy, p.col);
     ctx.fillStyle = vign; ctx.fillRect(0, 0, VW, VH);
     drawMini(cx, cy);
+    if (boss && boss.alive) drawBossBar();
     if (game.slow > 0) { ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 0, VW, 7); ctx.fillRect(0, VH - 7, VW, 7); }
   }
   function drawTargeting(cx, cy) {

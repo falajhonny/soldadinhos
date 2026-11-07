@@ -30,6 +30,68 @@ import { boomFx, hexRgb, part, pickFx, pop, punch, rand, shake, smokeFx, tracerF
 import { PALETTES } from '../data/palettes';
 import { BRICK, STEEL, TILE } from '../data/materials';
 import type { DamageSource, TeamId, Unit, World } from './types';
+import { BOSSES, BOSS_HITS, BOSS_TEAM } from '../data/bosses';
+import { bossCenter, bossDist, liveBoss } from './bossBody';
+
+/** Armas pesadas: o que acerta em cheio o robo com a blindagem aberta. */
+const HEAVY: readonly string[] = ['bazooka', 'launcher', 'radio', 'tank', 'sub'];
+
+/**
+ * Dano no chefe. O Robo de Pilha tem blindagem: fechada, quase nada passa e so
+ * explosao de granada a amassa; aberta, arma pesada acerta em cheio.
+ * Devolve o dano tirado da vida.
+ */
+export function bossHurt(w: World, raw: number, src: DamageSource): number {
+  const b = liveBoss(w);
+  // o chefe e a escorta nao se machucam
+  if (!b || raw <= 0 || src.team === BOSS_TEAM) return 0;
+  const attacker = src.uid !== undefined ? w.units[src.uid] : undefined;
+  let dmg = raw * (attacker?.dmgMul ?? 1);
+  const c = bossCenter(b);
+  if (b.id === 'robo') {
+    if (b.open > 0) {
+      dmg *= HEAVY.includes(src.role ?? '') ? 2.2 : src.kind === 'bullet' ? 0.25 : 0.7;
+    } else {
+      if (src.role === 'grenade' && src.kind === 'boom') {
+        b.armor = Math.max(0, b.armor - Math.round(raw));
+        pop(w, c.x, c.y - 14, b.armor > 0 ? `🛡${b.armor}` : '🛡0', '#9ad0ff');
+        if (b.armor === 0) {
+          b.open = BOSS_HITS.armorOpenTurns;
+          emit(w, { kind: 'banner', text: 'BLINDAGEM ABERTA! AGORA A BAZUCA!' });
+          emit(w, { kind: 'sfx', name: 'alarm' });
+        }
+      }
+      dmg *= src.kind === 'bullet' ? 0.1 : 0.15;
+    }
+  }
+  const d = Math.max(1, Math.round(dmg));
+  b.hp -= d;
+  b.flash = 12;
+  if (attacker && attacker.team !== 1) attacker.dealt += d;
+  if (w.turn) w.turn.dmg += d;
+  pop(w, c.x, c.y - 10, `-${d}`, '#ffe070');
+  emit(w, { kind: 'sfx', name: 'ping' });
+  if (b.hp <= 0) {
+    b.hp = 0;
+    b.alive = false;
+    b.state = 'flee';
+    b.t = 0;
+    emit(w, { kind: 'banner', text: BOSSES[b.id].derrota });
+    emit(w, { kind: 'mood', mood: 'wow', t: 120 });
+    punch(w, c.x, c.y, ZOOM_DEATH);
+    for (let i = 0; i < 30; i++) part(w, c.x, c.y, rand(-2.5, 2.5), rand(-3.5, -0.5), [255, 220, 90], rand(30, 60), G, 2, 2);
+  }
+  return d;
+}
+
+/** Explosao perto do chefe: dano pela distancia ate a caixa dele. */
+function boomOnBoss(w: World, x: number, y: number, R: number, dmg: number, src: DamageSource): void {
+  const b = liveBoss(w);
+  if (!b) return;
+  const d = bossDist(b, x, y);
+  if (d >= R) return;
+  bossHurt(w, dmg * (1 - d / R), { ...src, kind: 'boom' });
+}
 
 /** Empurra um evento na fila que render e audio consomem. */
 export function emit(w: World, ev: World['events'][number]): void {
@@ -406,6 +468,8 @@ export function explode(w: World, x: number, y: number, boomId: BoomId, src: Dam
     if (f > BLAST_SPIN_F) u.spin = (dx > 0 ? 1 : -1) * f * 0.45;
   }
 
+  boomOnBoss(w, x, y, R, def.dmg * gold * boomMul, src);
+
   for (let i = 0; i < w.tanks.length; i++) {
     const t = w.tanks[i];
     if (!t || !t.alive) continue;
@@ -490,6 +554,7 @@ export interface BulletHit {
   hide?: boolean;
   propIndex?: number;
   terrain?: number;
+  boss?: boolean;
 }
 
 /** Dispara uma bala instantanea e aplica o que ela encontrar (MVP shootBullet). */
@@ -530,6 +595,9 @@ export function fireBullet(
     t.vy -= 0.7;
     t.grounded = false;
     for (let i = 0; i < 5; i++) part(w, h.x, h.y, rand(-1, 1), rand(-1.5, 0), [255, 255, 255], 12, G, 1);
+  } else if (h.boss) {
+    bossHurt(w, dmg * (src.gold ? GOLD_MUL : 1) * doctrineMul(w, src.team, 'bullet'), s);
+    sparks(w, h.x, h.y, 6);
   } else if (h.tankIndex !== undefined) {
     tankHurt(w, h.tankIndex, sniper ? 8 : 2);
     sparks(w, h.x, h.y, 7);

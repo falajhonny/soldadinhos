@@ -14,6 +14,7 @@ import { JET_CALL } from '../../src/core/carrier';
 import { emptyInput, type FrameInput, type MatchConfig, type World } from '../../src/core/types';
 import { ROLE_ORDER, type RoleId } from '../../src/data/roles';
 import type { MapId } from '../../src/data/maps';
+import { BOSSES, BOSS_ORDER } from '../../src/data/bosses';
 
 type Style = 'fire' | 'walk' | 'jump' | 'special' | 'swap' | 'pass' | 'call' | 'point' | 'idle';
 const STYLES: Style[] = ['fire', 'fire', 'fire', 'walk', 'jump', 'special', 'swap', 'pass', 'call', 'point', 'idle'];
@@ -122,7 +123,7 @@ class Bot {
   }
 }
 
-const MAPS: MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta'];
+const MAPS: MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta', 'mesa'];
 const MODES: MatchConfig['mode'][] = ['mata', 'vip', 'rei', 'bandeira'];
 const WEATHERS: MatchConfig['weather'][] = ['sol', 'chuva', 'vendaval', 'noite', 'aleatorio'];
 const SQUADS: RoleId[][] = [
@@ -174,7 +175,9 @@ describe('varredura de partidas completas', () => {
           },
           60 * 60 * 6,
         );
-        expect(turns).toBeGreaterThan(3);
+        // na mesa da para perder cedo: quem anda para fora da borda cai
+        if (map === 'mesa' && w.phase === 'over') expect(w.result).not.toBeNull();
+        else expect(turns).toBeGreaterThan(3);
         expect(Number.isFinite(w.water)).toBe(true);
       });
     }, 600000);
@@ -195,6 +198,27 @@ describe('varredura de partidas completas', () => {
     );
     expect(turns).toBeGreaterThan(3);
   }, 600000);
+
+  for (const id of BOSS_ORDER) {
+    it(`chefe ${id}: campanha ate o fim`, () => {
+      const d = BOSSES[id];
+      const { w, turns } = play(
+        {
+          map: d.map,
+          mode: 'mata',
+          weather: 'sol',
+          kind: 'campanha',
+          difficulty: 1,
+          squads: [['rifle', 'grenade', 'bazooka', 'radio'], d.escort],
+          seed: 300 + d.ato,
+          boss: id,
+        },
+        60 * 60 * 8,
+      );
+      expect(turns).toBeGreaterThan(3);
+      expect(w.boss).toBeTruthy();
+    }, 600000);
+  }
 
   it('partida longa chega na morte subita com colete', () => {
     const { w } = play(

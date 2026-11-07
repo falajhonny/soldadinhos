@@ -40,6 +40,8 @@ export interface SaveData {
   injured: Partial<Record<RoleId, number>>;
   /** Desafio do dia: melhor resultado de cada data (AAAA-MM-DD). */
   daily: Record<string, { won: boolean; rounds: number; hp: number }>;
+  /** Album de figurinhas: quantas de cada (core/album.ts). */
+  album: Record<string, number>;
   options: {
     difficulty: DifficultyId;
     sound: boolean;
@@ -61,6 +63,7 @@ export function emptySave(): SaveData {
     xp: {},
     injured: {},
     daily: {},
+    album: {},
     options: {
       difficulty: 1,
       sound: true,
@@ -88,6 +91,7 @@ export function load(): SaveData {
       xp: parsed.xp ?? base.xp,
       injured: parsed.injured ?? base.injured,
       daily: parsed.daily ?? base.daily,
+      album: parsed.album && typeof parsed.album === 'object' ? parsed.album : base.album,
       options: { ...base.options, ...(parsed.options ?? {}) },
     };
   } catch {

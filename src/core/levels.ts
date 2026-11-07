@@ -12,7 +12,34 @@ import { doctrinesFor } from '../data/doctrines';
 import { groundAt, markDirty, surfaceAt } from './terrain';
 import { Rng } from './rng';
 import { buildMvpLevel } from './mvpLevels';
-import type { MatchConfig, TeamId, Unit, World } from './types';
+import type { Boss, MatchConfig, TeamId, Unit, World } from './types';
+import { BOSSES, BOSS_HITS, type BossId } from '../data/bosses';
+
+/** Chefe parado no lugar de partida, com a vida cheia. */
+export function makeBoss(id: BossId, terrain: Uint8Array): Boss {
+  const d = BOSSES[id];
+  return {
+    id,
+    x: d.x,
+    y: surfaceAt(terrain, d.x) - 1,
+    vx: 0,
+    vy: 0,
+    hp: d.hp,
+    max: d.hp,
+    alive: true,
+    facing: -1,
+    state: 'idle',
+    t: 0,
+    acted: false,
+    armor: id === 'robo' ? BOSS_HITS.armor : 0,
+    open: 0,
+    held: -1,
+    tx: d.x,
+    hit: [],
+    flash: 0,
+    anim: 0,
+  };
+}
 
 /** Cria uma unidade pronta para entrar no mundo. */
 export function makeUnit(
@@ -166,7 +193,7 @@ export function createWorld(cfg: MatchConfig): World {
 
   // um submarino de brinquedo enterrado fundo no lado de cada time (so mapas
   // com terra: a missao do chefe fica de fora)
-  if (cfg.map !== 'boss1') {
+  if (cfg.map !== 'boss1' && def.fall === undefined) {
     for (const side of [0, 1] as const) {
       const sx = buriedSubX(terrain, side);
       if (sx === null) continue;
@@ -269,6 +296,8 @@ export function createWorld(cfg: MatchConfig): World {
     jet: null,
     vestOn: cfg.vest ?? false,
     vest: null,
+    boss: cfg.boss ? makeBoss(cfg.boss, terrain) : null,
+    fallY: def.fall,
     weather: finalWeather,
     mode: cfg.mode,
     matchKind: cfg.kind,

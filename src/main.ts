@@ -28,6 +28,10 @@ import type { KidMood } from './ui/kidScene';
 import { applyLayout, currentLayout, setPreferred, type Layout } from './ui/layout';
 import { list } from './i18n';
 import { load, rankFor, save, xpEarned, type SaveData } from './save';
+import { addStickers, bossKey, packSize, rollPack } from './core/album';
+import { BOSSES, type BossId } from './data/bosses';
+import { nameOf } from './ui/album';
+import { loadToySoldiers } from './ui/toySoldier';
 
 declare global {
   interface Window {
@@ -339,6 +343,8 @@ class App {
       this.introShown = true;
       await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });
     }
+    // fotos dos soldadinhos para as figurinhas (em cache depois da abertura)
+    void loadToySoldiers(`${import.meta.env.BASE_URL}intro/soldados.jpg`);
     for (;;) {
       this.mapId = 'quintal';
       const pick = await this.menu.title(true);
@@ -349,6 +355,11 @@ class App {
       }
       if (pick === 'diario') {
         await this.runDaily();
+        continue;
+      }
+      if (pick === 'album') {
+        await loadToySoldiers(`${import.meta.env.BASE_URL}intro/soldados.jpg`);
+        await this.menu.album(this.saveData.album);
         continue;
       }
       const kind: MatchKind = pick;
@@ -364,6 +375,11 @@ class App {
       };
 
       let cfg: MatchConfig;
+      let boss: BossId | null = null;
+      if (kind === 'campanha') {
+        boss = await this.menu.campaign(this.saveData.missions);
+        if (!boss) continue;
+      }
       if (kind === 'hot') {
         // cada lado escolhe o proprio esquadrao, como no MVP
         const green = await this.menu.squad(unlocked, {}, saved, {
@@ -381,8 +397,9 @@ class App {
         this.rememberOptions(green.options);
         cfg = toMatchConfig(kind, green, tan.squad, seed);
       } else if (kind === 'campanha') {
-        // Missao 1 do MVP: esquadrao caqui fixo, Quintal, sol, mata-mata
-        const enemy: RoleId[] = ['rifle', 'grenade', 'bazooka', 'radio'];
+        // ato da campanha: o chefe e a escolta dele, no mapa dele, sol, mata-mata
+        const def = BOSSES[boss ?? 'gato'];
+        const enemy: RoleId[] = [...def.escort];
         const choice = await this.menu.squad(unlocked, injuredFor(this.saveData.injured, kind), saved, {
           title: 'RECRUTAMENTO: ESCOLHA 4',
           enemy,
@@ -392,10 +409,11 @@ class App {
         this.rememberOptions(choice.options);
         cfg = toMatchConfig(
           kind,
-          { squad: choice.squad, options: { ...choice.options, map: 'quintal', mode: 'mata', weather: 'sol' } },
+          { squad: choice.squad, options: { ...choice.options, map: def.map, mode: 'mata', weather: 'sol' } },
           enemy,
           seed,
         );
+        cfg.boss = boss ?? 'gato';
       } else {
         // o inimigo mostrado na tela e o mesmo que entra em campo
         const enemy = enemySquad(new Rng(seed ^ 0x5bf03635));
@@ -412,6 +430,7 @@ class App {
       // o briefing abre DENTRO do palco, depois da crianca arrumar a tropa (MVP)
       const who = kind === 'hot' ? 'JUIZ' : 'SARGENTO VERDE';
       const brief = list(kind === 'hot' ? 'briefing2' : 'briefing').map((t): [string, string] => [who, t]);
+      if (boss) brief.unshift([who, `ATO ${BOSSES[boss].ato}: ${BOSSES[boss].nome.toUpperCase()}! ${BOSSES[boss].dica}`]);
       this.menu.hide();
 
       const result = await this.playMatch(cfg, brief);
@@ -421,8 +440,9 @@ class App {
       }
 
       const campaign = kind === 'campanha';
-      if (campaign) this.applyProgress(result);
-      await this.showResult(kind, result, campaign);
+      if (campaign) this.applyProgress(result, boss ? BOSSES[boss].ato : 1);
+      const won = boss && result === 'win' ? [bossKey(boss)] : [];
+      await this.showResult(kind, result, campaign, this.stickerPack(kind, result, seed, won));
       this.destroyGame();
     }
   }
@@ -536,7 +556,7 @@ class App {
   }
 
   /** XP, patentes e ferimentos depois da partida (so campanha). Especificacao secao 10. */
-  private applyProgress(result: 'win' | 'lose' | 'draw'): void {
+  private applyProgress(result: 'win' | 'lose' | 'draw', ato = 1): void {
     // consome um turno de descanso de quem estava ferido
     for (const role of Object.keys(this.saveData.injured) as RoleId[]) {
       const left = (this.saveData.injured[role] ?? 0) - 1;
@@ -557,8 +577,27 @@ class App {
         ferido: !u.alive,
       });
     }
-    if (result === 'win') this.saveData.missions['c1'] = true;
+    if (result === 'win') this.saveData.missions[`c${ato}`] = true;
     save(this.saveData);
+  }
+
+  /**
+   * Pacote de figurinhas do fim da partida: cola no album, grava e devolve o
+   * HTML que a tela de resultado mostra (as novas com selo).
+   */
+  private stickerPack(
+    kind: 'cpu' | 'hot' | 'campanha' | 'online',
+    result: 'win' | 'lose' | 'draw',
+    seed: number,
+    extra: readonly string[] = [],
+  ): string {
+    const keys = [...extra, ...rollPack(new Rng((seed ^ 0x2c1b3c6d) >>> 0), packSize(kind, result))];
+    const fresh = addStickers(this.saveData.album, keys);
+    save(this.saveData);
+    const cards = keys
+      .map((k) => `<div class="stk" data-stk="${k}" data-own="1"><span>${nameOf(k)}</span>${fresh.includes(k) ? '<i>NOVA!</i>' : ''}</div>`)
+      .join('');
+    return `<div class="act"><b>FIGURINHAS GANHAS</b></div><div class="stkgrid stkpack">${cards}</div>`;
   }
 
   private lastGains: { nome: string; xp: number; promo: string | null; ferido: boolean }[] = [];
@@ -666,7 +705,7 @@ class App {
     const extra = won
       ? `<div class="sub">${better ? '🏅 NOVO RECORDE DO DIA!' : `Recorde de hoje: ${best?.rounds ?? rounds} rodadas.`}</div>`
       : '';
-    await this.showResult('cpu', result, false, extra);
+    await this.showResult('cpu', result, false, extra + this.stickerPack('cpu', result, cfg.seed + rounds));
     this.destroyGame();
   }
 
