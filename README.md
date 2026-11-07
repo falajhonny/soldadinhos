@@ -16,9 +16,9 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 220 passando, incluindo partidas completas em todos os mapas e modos |
-| Cobertura do núcleo (`src/core`) | 98,7% instruções, 96,1% desvios, 100% funções, 99,4% linhas |
-| Navegador (Playwright) | 7 passando: partida de 10 turnos, abertura, colete, Porta-aviões e música |
+| Testes de núcleo (Vitest) | 266 passando, incluindo partidas completas em todos os mapas e modos |
+| Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
+| Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
 | Bundle | 115 kB do jogo + 1,39 MB de Phaser (372 kB gzip) |
 
@@ -95,6 +95,9 @@ src/
 │  ├─ combat.ts     dano, explosões, doutrinas, efetividade, combo
 │  ├─ turns.ts      máquina de turnos, eventos aleatórios, morte súbita
 │  ├─ ai.ts         planejador da CPU, fatiado por quadro
+│  ├─ boss.ts       os 5 chefes da campanha (gato, aspirador, robô, carrinho, irmão)
+│  ├─ bossBody.ts   caixa de acerto do chefe, usada por física e combate
+│  ├─ album.ts      regras do álbum: figurinhas, raridades e pacotes
 │  ├─ world.ts      passo fixo de 60 Hz sobre o estado
 │  └─ types.ts      o estado inteiro, serializável
 ├─ data/      todos os números da especificação, tipados
@@ -118,6 +121,28 @@ Três consequências práticas:
 - **Pixel art sem arquivo de imagem.** Cada soldado é desenhado pixel a pixel num canvas 40x40, com
   as paletas da especificação. O favicon e os ícones do PWA também são gerados por código
   (`node scripts/make-icons.mjs`).
+
+## Campanha, mesa de jantar e álbum
+
+**Operação Casa** tem 5 atos, um chefe por ato. Cada vitória libera o ato seguinte. O chefe joga
+depois da escolta cáqui, e a vitória é derrotá-lo (a escolta não conta).
+
+| Ato | Chefe | Mapa | Como vencer |
+| --- | --- | --- | --- |
+| 1 | Gato | Quintal | Atravessa o mapa derrubando quem estiver no caminho. Quem está na lata ou no tanque escapa. |
+| 2 | Aspirador de pó | Quarto | Puxa soldados, caixas e migalhas para o bocal. Algo sólido colado no soldado o protege. |
+| 3 | Robô de pilha | Cozinha | A blindagem só cede à granada. Aberta, a bazuca faz 2,2x de dano. Fecha de novo depois de 2 vezes. |
+| 4 | Carrinho de controle remoto | Areia | Não para quieto, nem na sua vez. Na dele, arranca, salta rampas e atropela. Mire adiantado. |
+| 5 | Irmão mais velho | Mesa de jantar | A mão (a mesma da arrumação) pega o soldado mais forte e joga longe. |
+
+A **Mesa de Jantar** (`mesa`) também entra na batalha rápida. Tem pratos de porcelana, copos de
+vidro e saleiros de aço em cima do tampo. Quem passa da borda cai no chão da cozinha e está fora:
+soldado, tanque, caixa. O colete volta de paraquedas. A CPU não anda para fora da mesa.
+
+O **álbum de figurinhas** fica no menu inicial. Cada função tem 4 acabamentos: normal (70%),
+dourado (12%), transparente (12%) e derretido (6%). Cada chefe derrotado dá também a figurinha dele.
+O pacote do fim da partida tem 3 figurinhas na vitória contra a CPU ou na campanha, 1 na derrota e
+2 em dois jogadores. As figurinhas novas aparecem na tela de resultado.
 
 ## O que testar primeiro
 

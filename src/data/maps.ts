@@ -112,7 +112,37 @@ export interface MapDef {
   readonly boss?: number;
   /** Porta-avioes: pecas do caca e corda entre os navios. */
   readonly carrier?: boolean;
+  /** Mapa sem chao embaixo: quem passar desta altura caiu e esta fora. */
+  readonly fall?: number;
 }
+
+/** Mesa de jantar: tampo com toalha xadrez, pratos, copos e saleiros. */
+export const TABLE = {
+  /** Bordas do tampo. */
+  x0: 26,
+  x1: 486,
+  /** Topo da toalha (primeira linha solida). */
+  top: 120,
+  /** Fundo do tampo. */
+  under: 134,
+  /** Pernas: [x0, x1]. */
+  legs: [
+    [44, 54],
+    [458, 468],
+  ] as const,
+  /** Pratos: [centro, raio]. */
+  plates: [
+    [112, 20],
+    [256, 24],
+    [400, 20],
+  ] as const,
+  /** Copos: x do centro (12 de largura, 20 de altura). */
+  cups: [178, 334] as const,
+  /** Saleiro e pimenteiro de aco: x do centro. */
+  shakers: [214, 298] as const,
+  /** Abaixo disto o soldado caiu da mesa. */
+  fall: 150,
+} as const;
 
 /** Quintal: mapa de referencia de equilibrio da batalha rapida. */
 const quintal: MapDef = {
@@ -368,7 +398,36 @@ const porta: MapDef = {
   carrier: true,
 };
 
-export type MapId = 'quintal' | 'areia' | 'cozinha' | 'quarto' | 'boss1' | 'porta';
+/** Mesa de jantar: ninguem pode cair da borda. */
+const mesa: MapDef = {
+  nome: 'Mesa de Jantar',
+  theme: 'kitchen',
+  base: TABLE.top,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [62, 86, 140, 160],
+    [450, 426, 372, 352],
+  ],
+  aa: [36, 476],
+  tanks: [],
+  hide: 256,
+  props: [
+    { type: 'block', x: 230 },
+    { type: 'block', x: 282 },
+  ],
+  flags: [32, 480],
+  fall: TABLE.fall,
+};
+
+export type MapId = 'quintal' | 'areia' | 'cozinha' | 'quarto' | 'boss1' | 'porta' | 'mesa';
 
 export const MAPS: Readonly<Record<MapId, MapDef>> = {
   quintal,
@@ -377,10 +436,11 @@ export const MAPS: Readonly<Record<MapId, MapDef>> = {
   quarto,
   boss1,
   porta,
+  mesa,
 };
 
 /** Mapas disponiveis na batalha rapida. */
-export const SKIRMISH_MAPS: readonly MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta'];
+export const SKIRMISH_MAPS: readonly MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta', 'mesa'];
 
 /** Objetos de cenario. Especificacao secao 7. */
 export const PROPS: Readonly<

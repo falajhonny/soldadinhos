@@ -71,6 +71,7 @@ import {
 } from './physics';
 import {
   aaCovering,
+  bossHurt,
   drown,
   emit,
   explode,
@@ -80,6 +81,7 @@ import {
   hideHurt,
   hurt,
   ignite,
+  killUnit,
   propHurt,
   teamDoctrines,
 } from './combat';
@@ -102,6 +104,8 @@ import {
 const BOMBER_DELAY = 60;
 import { Planner, RUN_UP, launcherSpot, subSpot, waterAhead } from './ai';
 import { makeUnit } from './levels';
+import { stepBossIdle, stepBossTurn } from './boss';
+import { inBoss } from './bossBody';
 import { spawnVest, stepVest } from './vest';
 import { JET_AI_MIN, JET_CALL, addJetPart, jetBlast, jetBusy, jetReady, jetTarget, launchJet, stepJet, tieRope } from './carrier';
 import type { Crate, FrameInput, Unit, World } from './types';
@@ -134,6 +138,8 @@ export function step(w: World, input: FrameInput): void {
   stepBalls(w);
   stepUnits(w);
   stepTanks(w);
+  stepFall(w);
+  stepBossIdle(w);
   stepStructures(w);
   stepHide(w);
   stepProps(w);
@@ -166,6 +172,9 @@ export function step(w: World, input: FrameInput): void {
       break;
     case 'fire':
       stepFire(w, input);
+      break;
+    case 'boss':
+      if (stepBossTurn(w)) endTurn(w);
       break;
     default:
       break;
@@ -209,6 +218,39 @@ function stepUnits(w: World): void {
       },
     );
     u.moving = false;
+  }
+}
+
+/* ------------------------------------------------------- queda da mesa */
+
+/** Na mesa: quem passa da linha de queda caiu no chao da cozinha. */
+function stepFall(w: World): void {
+  const lim = w.fallY;
+  if (lim === undefined) return;
+  for (const u of w.units) {
+    if (!u.alive || u.y <= lim) continue;
+    if (u.inTank >= 0) continue;
+    emit(w, { kind: 'banner', text: 'CAIU DA MESA!' });
+    killUnit(w, u, { role: 'queda', kind: 'fall' });
+  }
+  for (const t of w.tanks) {
+    if (t.alive && t.y > lim) {
+      t.alive = false;
+      t.hp = 0;
+      emit(w, { kind: 'banner', text: 'O TANQUE CAIU DA MESA!' });
+      for (const u of w.units) {
+        if (u.alive && u.inTank >= 0 && w.tanks[u.inTank] === t) killUnit(w, u, { role: 'queda', kind: 'fall' });
+      }
+    }
+  }
+  for (const c of w.crates) if (c.alive && c.y > lim) c.alive = false;
+  const v = w.vest;
+  if (v && v.holder < 0 && v.y > lim) {
+    // o colete volta de paraquedas no meio da mesa
+    v.x = WORLD_W / 2;
+    v.y = -20;
+    v.vy = 0;
+    v.para = true;
   }
 }
 
@@ -834,6 +876,10 @@ function stepFlames(w: World): void {
           break;
         }
       }
+    }
+    if (!dead && inBoss(w, f.x, f.y)) {
+      bossHurt(w, FLAMER.dmg, { team: f.team, role: 'flamer', kind: 'fire', uid: f.uid, gold: f.gold });
+      dead = true;
     }
     if (!dead) {
       for (let k = 0; k < w.props.length; k++) {

@@ -169,3 +169,50 @@ test('a musica gravada toca na abertura, no menu e na cozinha', async ({ page })
   await expect.poll(playing, { timeout: 10_000 }).toEqual(['silverware_siege.mp3']);
   expect(errors, `erros de console: ${errors.join(' | ')}`).toEqual([]);
 });
+
+test('o album mostra as figurinhas e a campanha abre o ato do gato', async ({ page }) => {
+  const errors = watchConsole(page);
+  await page.addInitScript(() => {
+    // save com algumas figurinhas e o ato 1 vencido
+    localStorage.setItem(
+      'soldadinhos-save',
+      JSON.stringify({
+        schema: 1,
+        missions: { c1: true },
+        album: { 'rifle:normal': 2, 'grenade:dourado': 1, 'sniper:derretido': 1, 'boss:gato': 1 },
+      }),
+    );
+  });
+  await page.goto('/?debug');
+  await page.locator('[data-k="album"]').click();
+  await expect(page.locator('.stk')).toHaveCount(37);
+  await expect(page.locator('.sub').first()).toContainText('4 de 37');
+  await expect(page.locator('[data-stk="grenade:dourado"]')).toContainText('Dourado');
+  await expect(page.locator('[data-stk="rifle:normal"] b')).toHaveText('x2');
+  // a figurinha tem desenho de verdade (nao so o fundo)
+  const colors = await page.evaluate(() => {
+    const cv = document.querySelector<HTMLCanvasElement>('[data-stk="grenade:dourado"] canvas');
+    const g = cv?.getContext('2d');
+    if (!cv || !g) return 0;
+    const d = g.getImageData(0, 0, cv.width, cv.height).data;
+    const seen = new Set<number>();
+    for (let i = 0; i < d.length; i += 4 * 7) seen.add(((d[i] ?? 0) >> 4) * 256 + ((d[i + 1] ?? 0) >> 4) * 16 + ((d[i + 2] ?? 0) >> 4));
+    return seen.size;
+  });
+  expect(colors).toBeGreaterThan(12);
+  await page.locator('[data-back]').click();
+
+  await page.locator('[data-k="campanha"]').click();
+  await expect(page.locator('[data-a="aspirador"]')).toBeEnabled();
+  await expect(page.locator('[data-a="robo"]')).toBeDisabled();
+  await page.locator('[data-a="gato"]').click();
+  for (const r of ['rifle', 'grenade', 'bazooka', 'radio']) await page.locator(`[data-role="${r}"]`).click();
+  await page.locator('[data-go]').click();
+  await expect(page.locator('#stage canvas')).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(() => page.evaluate(() => (window.__debug?.world as { boss?: { id: string } } | undefined)?.boss?.id ?? null), {
+      timeout: 15_000,
+    })
+    .toBe('gato');
+  expect(errors, `erros de console: ${errors.join(' | ')}`).toEqual([]);
+});

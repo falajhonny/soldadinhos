@@ -6,6 +6,7 @@
 import type { BoomId } from '../data/booms';
 import type { DoctrineId } from '../data/doctrines';
 import type { MapId, PropType } from '../data/maps';
+import type { BossId } from '../data/bosses';
 import type { ProjectileType, RoleId } from '../data/roles';
 import type { Theme } from '../data/materials';
 import type { RngState } from './rng';
@@ -13,7 +14,7 @@ import type { RngState } from './rng';
 /** 0 = Verde, 1 = Caqui. */
 export type TeamId = 0 | 1;
 
-export type Phase = 'setup' | 'brief' | 'intro' | 'aim' | 'fire' | 'over';
+export type Phase = 'setup' | 'brief' | 'intro' | 'aim' | 'fire' | 'boss' | 'over';
 
 export type Weather = 'sol' | 'chuva' | 'vendaval' | 'noite';
 
@@ -520,6 +521,40 @@ export interface MatchConfig {
   seed: number;
   /** Colete salva-vidas na morte subita (padrao: desligado). */
   vest?: boolean;
+  /** Chefe da campanha que joga pelo time caqui. */
+  boss?: BossId;
+}
+
+/** Chefe em campo. Os numeros fixos estao em data/bosses.ts. */
+export interface Boss {
+  id: BossId;
+  /** Centro da base. */
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  max: number;
+  alive: boolean;
+  facing: 1 | -1;
+  /** O que esta fazendo agora (cada chefe tem os seus). */
+  state: string;
+  /** Quadros no estado atual. */
+  t: number;
+  /** A vez dele ja foi jogada neste turno caqui. */
+  acted: boolean;
+  /** Robo: blindagem restante e rodadas que ela fica aberta. */
+  armor: number;
+  open: number;
+  /** Irmao: soldado na mao (-1 = nenhum); x de destino. */
+  held: number;
+  tx: number;
+  /** Ids ja atingidos neste golpe (gato, carrinho, bocal). */
+  hit: number[];
+  /** Quadros piscando depois de levar dano (so desenho). */
+  flash: number;
+  /** Fase da animacao (so desenho). */
+  anim: number;
 }
 
 /** Estado completo do jogo. Serializar isto salva a partida. */
@@ -585,6 +620,10 @@ export interface World {
   /** O colete salva-vidas cai na morte subita. */
   vestOn?: boolean;
   vest?: Vest | null;
+  /** Chefe da campanha; null fora das missoes de chefe. */
+  boss?: Boss | null;
+  /** Mapa sem chao (mesa): abaixo disto o soldado caiu e esta fora. */
+  fallY?: number;
   weather: Weather;
   mode: GameMode;
   matchKind: MatchKind;
