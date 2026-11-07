@@ -1031,12 +1031,36 @@ interface Confetti {
   a: number;
 }
 
+/** Aviso piscando no rodape: tocar liga o som. */
+function drawSoundHint(g: CanvasRenderingContext2D, W: number, H: number, dpr: number, t: number): void {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const fs = Math.round(15 * dpr);
+  g.font = `bold ${fs}px system-ui, sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const text = '🔊 TOQUE PARA LIGAR O SOM';
+  const tw = g.measureText(text).width + fs * 1.6;
+  const y = H - fs * 2.2;
+  g.globalAlpha = 0.88 + 0.12 * Math.sin(t * 5);
+  g.fillStyle = 'rgba(0,0,0,0.72)';
+  g.beginPath();
+  g.roundRect((W - tw) / 2, y - fs, tw, fs * 2, fs);
+  g.fill();
+  g.fillStyle = '#ffd84a';
+  g.fillText(text, W / 2, y + 1);
+  g.globalAlpha = 1;
+}
+
 /**
  * Toca a abertura sobre a pagina. Resolve quando termina ou quando o jogador
  * toca/clica/aperta uma tecla. Pulada em testes automatizados e com
  * movimento reduzido (forcar com ?intro).
+ *
+ * `soundLocked`: o navegador ainda nao deixou tocar som. Nesse caso o
+ * primeiro toque so liga o som (a musica da abertura comeca) e a abertura
+ * continua; o toque seguinte pula.
  */
-export async function playIntro(): Promise<void> {
+export async function playIntro(opts: { soundLocked?: () => boolean } = {}): Promise<void> {
   const force = new URLSearchParams(location.search).has('intro');
   if (!force && (navigator.webdriver || window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     return;
@@ -1067,19 +1091,30 @@ export async function playIntro(): Promise<void> {
     let raf = 0;
     let done = false;
 
+    // o primeiro toque com o som bloqueado so liga o som
+    let askSound = opts.soundLocked?.() ?? false;
+    const tap = (): void => {
+      if (askSound) {
+        askSound = false;
+        return;
+      }
+      finish();
+    };
     const finish = (): void => {
       if (done) return;
       done = true;
       cv.style.opacity = '0';
-      window.removeEventListener('keydown', finish);
+      window.removeEventListener('keydown', tap);
       setTimeout(() => {
         cancelAnimationFrame(raf);
         cv.remove();
         resolve();
       }, 450);
     };
-    cv.addEventListener('pointerdown', finish);
-    window.addEventListener('keydown', finish);
+    // pointerup: no iPhone o som so destrava no fim do toque (touchend/click),
+    // que vem depois; com pointerdown o toque que liga o som ja fecharia tudo
+    cv.addEventListener('pointerup', tap);
+    window.addEventListener('keydown', tap);
 
     const frame = (now: number): void => {
       const t = freeze > 0 ? freeze : (now - start) / 1000;
@@ -1145,6 +1180,7 @@ export async function playIntro(): Promise<void> {
       }
 
       drawTitle(g, t, portrait ? (H * 0.24 - oy) / k : -oy / k + 46, portrait ? (H * 0.93 - oy) / k : DH + 2);
+      if (askSound) drawSoundHint(g, W, H, dpr, t);
       if (freeze <= 0 && t > DURATION) finish();
       if (!done || cv.isConnected) raf = requestAnimationFrame(frame);
     };

@@ -103,14 +103,21 @@ class App {
     this.controls.attach(root);
     this.hud.onCardClick((uid) => this.selectUnit(uid));
 
-    // o contexto de audio so nasce no primeiro gesto
+    // o audio so nasce num gesto. No iPhone o gesto valido e o touchend/click
+    // (pointerdown nao conta) e o contexto volta a suspender ao sair do app,
+    // entao todo gesto confere de novo (barato quando ja esta tocando).
     const unlock = (): void => {
-      this.audio.unlock();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      if (!this.audio.running) this.audio.unlock();
+      this.music.kick();
     };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(ev, unlock, { passive: true });
+    }
+    // app em segundo plano: a musica gravada para; ao voltar, retoma
+    document.addEventListener('visibilitychange', () => {
+      this.music.hidden(document.hidden);
+      if (!document.hidden) this.audio.unlock();
+    });
 
     // START abre a pausa
     window.addEventListener('keydown', (e) => {
@@ -330,7 +337,7 @@ class App {
   async run(): Promise<void> {
     if (!this.introShown) {
       this.introShown = true;
-      await playIntro();
+      await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });
     }
     for (;;) {
       this.mapId = 'quintal';

@@ -46,9 +46,21 @@ export class Audio {
   /** Vibracao ligada. */
   vibration = true;
 
-  /** Cria ou retoma o contexto. Chame no primeiro gesto do usuario. */
+  /** O contexto ja esta tocando (desbloqueado por um gesto). */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
+  /**
+   * Cria ou retoma o contexto. Chame em todo gesto do usuario (toque, clique,
+   * tecla): no iPhone o contexto nasce suspenso, so destrava dentro de um
+   * `touchend`/`click` e volta a suspender ao trocar de app ou numa ligacao.
+   */
   unlock(): void {
     try {
+      // iOS 17+: toca como midia, mesmo com a chave de silencioso ligada
+      const nav = navigator as Navigator & { audioSession?: { type: string } };
+      if (nav.audioSession && nav.audioSession.type !== 'playback') nav.audioSession.type = 'playback';
       if (!this.ctx) {
         const Ctor =
           window.AudioContext ??
@@ -66,7 +78,16 @@ export class Audio {
         comp.connect(master).connect(this.ctx.destination);
         this.out = comp;
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state !== 'running') {
+        // Safari antigo so destrava tocando algo dentro do gesto: um quadro mudo
+        const buf = this.ctx.createBuffer(1, 1, 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(this.ctx.destination);
+        src.start(0);
+        // 'interrupted' (iOS, ligacao/troca de app) tambem volta com resume
+        void this.ctx.resume().catch(() => undefined);
+      }
     } catch {
       this.ctx = null;
     }

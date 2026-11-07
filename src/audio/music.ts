@@ -1,22 +1,47 @@
 /**
- * Sequenciador de trilha de guerra (WebAudio, sem arquivos).
- * 32 passos em colcheias, lookahead de 0,15 s. Tom menor e grave:
- * metais (dente de serra abafado), baixo de cordas, tímpano no tempo forte
- * e caixa de marcha com rufos.
+ * Trilha sonora: duas musicas gravadas (MP3 em public/music) e um
+ * sequenciador de trilha de guerra (WebAudio, sem arquivos) para o resto.
+ * O sequenciador tem 32 passos em colcheias, lookahead de 0,15 s. Tom menor e
+ * grave: metais (dente de serra abafado), baixo de cordas, tímpano no tempo
+ * forte e caixa de marcha com rufos.
+ *
+ * As gravadas tocam num elemento <audio>: no iPhone ele sai mesmo com a chave
+ * de silencioso e nao depende do contexto WebAudio estar rodando.
  */
 
 import type { Audio } from './sfx';
 
-export type SongId = 'menu' | 'battle' | 'areia' | 'cozinha' | 'quarto' | 'boss' | 'tense';
+/** Trilhas do sequenciador. */
+type SynthId = 'menu' | 'battle' | 'areia' | 'cozinha' | 'quarto' | 'boss' | 'tense';
+/** Trilhas gravadas. */
+export type FileId = 'charge' | 'siege';
+export type SongId = SynthId | FileId;
+
+/** Arquivo de cada trilha gravada (relativo a pagina). */
+export const FILE_SONGS: Readonly<Record<FileId, string>> = {
+  charge: 'music/charge_of_the_green_platoon.mp3',
+  siege: 'music/silverware_siege.mp3',
+};
+
+/** Trilha da abertura e do menu. */
+export const MENU_SONG: SongId = 'charge';
 
 /** Trilha de batalha de cada mapa. */
 export const MAP_SONG: Readonly<Record<string, SongId>> = {
-  quintal: 'battle',
+  quintal: 'charge',
   areia: 'areia',
-  cozinha: 'cozinha',
+  cozinha: 'siege',
   quarto: 'quarto',
+  porta: 'siege',
   boss1: 'boss',
 };
+
+function isFile(id: SongId): id is FileId {
+  return id in FILE_SONGS;
+}
+
+/** Volume das trilhas gravadas (os efeitos ficam por cima). */
+const FILE_VOLUME = 0.5;
 
 interface Song {
   bpm: number;
@@ -32,7 +57,7 @@ interface Song {
 const _ = 0;
 
 /** Trilhas em re menor. */
-export const SONGS: Readonly<Record<SongId, Song>> = {
+export const SONGS: Readonly<Record<SynthId, Song>> = {
   // marcha lenta e solene
   menu: {
     bpm: 92,
@@ -102,12 +127,16 @@ export class Music {
   private song: SongId | null = null;
   private stepIdx = 0;
   private nextAt = 0;
+  /** Elementos das trilhas gravadas, criados na primeira vez. */
+  private readonly files = new Map<FileId, HTMLAudioElement>();
+  /** Trilha gravada que deveria estar tocando agora. */
+  private fileWant: FileId | null = null;
 
   constructor(private readonly audio: Audio) {}
 
   /** Qual trilha deve estar tocando, dado o estado do jogo. */
   static pick(opts: { menu: boolean; tense: boolean; map?: string }): SongId {
-    if (opts.menu) return 'menu';
+    if (opts.menu) return MENU_SONG;
     if (opts.tense) return 'tense';
     return (opts.map !== undefined ? MAP_SONG[opts.map] : undefined) ?? 'battle';
   }
@@ -115,13 +144,73 @@ export class Music {
   /** Para a trilha atual. */
   stop(): void {
     this.song = null;
+    this.fileWant = null;
+    for (const el of this.files.values()) el.pause();
+  }
+
+  /**
+   * Chame em todo gesto do usuario: o navegador (e o iPhone em especial) so
+   * deixa um <audio> comecar a tocar dentro de um toque, clique ou tecla.
+   */
+  kick(): void {
+    const id = this.fileWant;
+    if (!id || !this.audio.music) return;
+    const el = this.element(id);
+    if (el.paused) void el.play().catch(() => undefined);
+  }
+
+  /** Pagina escondida (outro app, tela bloqueada): pausa; visivel: retoma. */
+  hidden(yes: boolean): void {
+    if (yes) {
+      for (const el of this.files.values()) el.pause();
+    } else this.kick();
+  }
+
+  private element(id: FileId): HTMLAudioElement {
+    let el = this.files.get(id);
+    if (!el) {
+      el = new window.Audio(`${import.meta.env.BASE_URL}${FILE_SONGS[id]}`);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = FILE_VOLUME;
+      // tocar dentro da pagina no iPhone, sem abrir o player de tela cheia
+      el.setAttribute('playsinline', '');
+      this.files.set(id, el);
+    }
+    return el;
+  }
+
+  /** Toca a trilha gravada pedida e pausa as outras. */
+  private tickFile(id: FileId | null): void {
+    if (id !== this.fileWant) {
+      for (const [k, el] of this.files) {
+        if (k !== id) el.pause();
+      }
+      this.fileWant = id;
+      if (id) {
+        const el = this.element(id);
+        el.currentTime = 0;
+        // fora de um gesto pode ser recusado: o proximo toque tenta de novo (kick)
+        void el.play().catch(() => undefined);
+      }
+    }
   }
 
   /** Agenda os proximos passos. Chame uma vez por quadro. */
   tick(want: SongId): void {
+    if (!this.audio.music) {
+      if (this.fileWant) this.stop();
+      return;
+    }
+    if (isFile(want)) {
+      this.tickFile(want);
+      this.song = want;
+      return;
+    }
+    this.tickFile(null);
     const ctx = this.audio.context();
     const out = this.audio.output();
-    if (!ctx || !out || !this.audio.music || ctx.state !== 'running') return;
+    if (!ctx || !out || ctx.state !== 'running') return;
     this.audio.noiseBuffer();
 
     if (this.song !== want) {
