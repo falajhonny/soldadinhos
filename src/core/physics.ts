@@ -28,6 +28,7 @@ import { clamp } from './rng';
 import { normalAt, solid, waterY } from './terrain';
 import { part, rand } from './fx';
 import type { Projectile, Unit, World } from './types';
+import { inBoss } from './bossBody';
 
 /** Algo com posicao e hitbox, suficiente para o teste de colisao. */
 export interface Body {
@@ -143,7 +144,7 @@ export function hitBodies(w: World, p: { age: number; owner: number }, x: number
   for (const q of w.props) {
     if (q.alive && Math.abs(q.x - x) <= q.w / 2 && y >= q.y - q.h && y <= q.y + 1) return true;
   }
-  return false;
+  return inBoss(w, x, y, 1);
 }
 
 /** Resultado de um passo de projetil. */
@@ -236,6 +237,7 @@ export interface RayHit {
   propIndex?: number;
   terrain?: number;
   none?: boolean;
+  boss?: boolean;
 }
 
 /** Raycast com passo de 0,7 px, usado pelas armas de bala. */
@@ -247,10 +249,12 @@ export function raycast(
   dy: number,
   range: number,
   ignoreUid: number,
+  ignoreBoss = false,
 ): RayHit {
   for (let t = 0; t < range; t += 0.7) {
     const x = sx + dx * t;
     const y = sy + dy * t;
+    if (!ignoreBoss && inBoss(w, x, y)) return { boss: true, x, y };
     for (const u of w.units) {
       if (!u.alive || u.hidden || u.inTank >= 0 || u.id === ignoreUid) continue;
       if (Math.abs(u.x - x) <= u.hw + 0.5 && y >= u.y - u.hh && y <= u.y) return { unit: u, x, y };

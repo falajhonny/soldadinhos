@@ -33,6 +33,7 @@ export const MAP_SONG: Readonly<Record<string, SongId>> = {
   cozinha: 'siege',
   quarto: 'quarto',
   porta: 'siege',
+  mesa: 'siege',
   boss1: 'boss',
 };
 

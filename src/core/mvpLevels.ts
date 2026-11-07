@@ -5,9 +5,9 @@
  */
 
 import { WORLD_H as H, WORLD_W as W } from '../data/constants';
-import { AIR, BRICK, DIRT, GRASS, HULL, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, DIRT, GLASS, GRASS, HULL, PLATE, SAND, STEEL, TILE, type Material } from '../data/materials';
 import { CARRIER } from '../data/carrier';
-import type { MapId } from '../data/maps';
+import { TABLE, type MapId } from '../data/maps';
 import type { Pond } from './types';
 
 interface Built {
@@ -274,6 +274,43 @@ function buildCarrier(b: Builder): void {
   }
 }
 
+/**
+ * Mesa de jantar: tampo de madeira com toalha xadrez, pernas, pratos de
+ * porcelana, copos de vidro (da para entrar e se proteger) e saleiros de aco.
+ * Embaixo do tampo so ha o chao da cozinha, longe: quem cai esta fora.
+ */
+function buildMesa(b: Builder): void {
+  const T = TABLE;
+  // chao da cozinha la embaixo
+  b.rect(0, W - 1, H - 10, H - 1, TILE);
+  // pernas
+  for (const [x0, x1] of T.legs) b.rect(x0, x1, T.under, H - 11, DIRT);
+  // tampo: madeira, com a toalha por cima e caindo um pouco pelas bordas
+  b.rect(T.x0, T.x1, T.top + 3, T.under, DIRT);
+  b.rect(T.x0, T.x1, T.top, T.top + 2, GRASS);
+  b.rect(T.x0 - 2, T.x0 - 1, T.top, T.top + 14, GRASS);
+  b.rect(T.x1 + 1, T.x1 + 2, T.top, T.top + 14, GRASS);
+  // pratos: fundo raso e aba mais alta
+  for (const [cx, r] of T.plates) {
+    for (let x = cx - r; x <= cx + r; x++) {
+      const k = Math.abs(x - cx) / r;
+      const hgt = k > 0.78 ? 4 : 2;
+      b.rect(x, x, T.top - hgt, T.top - 1, PLATE);
+    }
+  }
+  // copos: paredes de 2 px e fundo de 2 px, ocos por dentro
+  for (const cx of T.cups) {
+    b.rect(cx - 6, cx - 5, T.top - 20, T.top - 1, GLASS);
+    b.rect(cx + 4, cx + 5, T.top - 20, T.top - 1, GLASS);
+    b.rect(cx - 6, cx + 5, T.top - 2, T.top - 1, GLASS);
+  }
+  // saleiro e pimenteiro
+  for (const cx of T.shakers) {
+    b.rect(cx - 4, cx + 3, T.top - 14, T.top - 1, STEEL);
+    b.rect(cx - 3, cx + 2, T.top - 17, T.top - 15, STEEL);
+  }
+}
+
 const BUILDERS: Record<MapId, (b: Builder) => void> = {
   quintal: buildSkirmish,
   areia: buildSandbox,
@@ -281,6 +318,7 @@ const BUILDERS: Record<MapId, (b: Builder) => void> = {
   quarto: buildBedroom,
   boss1: buildBoss1,
   porta: buildCarrier,
+  mesa: buildMesa,
 };
 
 /** Monta o terreno do mapa exatamente como o MVP. */

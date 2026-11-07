@@ -16,6 +16,10 @@ export const BRICK = 8;
 export const HULL = 9;
 /** Corda de barbante esticada entre os porta-avioes. */
 export const ROPE = 10;
+/** Prato de porcelana da mesa de jantar. */
+export const PLATE = 11;
+/** Copo de vidro da mesa de jantar. */
+export const GLASS = 12;
 
 export type Material =
   | typeof AIR
@@ -28,7 +32,9 @@ export type Material =
   | typeof TILE
   | typeof BRICK
   | typeof HULL
-  | typeof ROPE;
+  | typeof ROPE
+  | typeof PLATE
+  | typeof GLASS;
 
 export interface MaterialInfo {
   /** Nome legivel, usado em logs e testes. */
@@ -55,6 +61,8 @@ export const MATERIALS: Readonly<Record<Material, MaterialInfo>> = {
   [BRICK]: { name: 'bloco de montar', needsSteelBreaker: false, flammable: false, isFloor: false, crumbles: false },
   [HULL]: { name: 'casco de plastico', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
   [ROPE]: { name: 'corda', needsSteelBreaker: false, flammable: true, isFloor: false, crumbles: false },
+  [PLATE]: { name: 'porcelana', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [GLASS]: { name: 'vidro', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
 };
 
 /** Tema visual do mapa; muda as cores de terra, capim e fundo. */

@@ -13,6 +13,9 @@ import { Rng } from '../core/rng';
 import { t } from '../i18n';
 import { roleCard } from './hud';
 import { mountKid, type KidMood } from './kidScene';
+import { nameOf, stickerCanvas } from './album';
+import { albumProgress, allStickers, parseKey, VARIANTS, type Album } from '../core/album';
+import { BOSSES, BOSS_ORDER, type BossId } from '../data/bosses';
 
 const MODES: readonly GameMode[] = ['mata', 'vip', 'rei', 'bandeira'];
 const WEATHERS: readonly (Weather | 'aleatorio')[] = ['aleatorio', 'sol', 'chuva', 'vendaval', 'noite'];
@@ -49,6 +52,58 @@ export class Menu {
   private show(html: string): void {
     this.overlay.classList.remove('hide');
     this.overlay.innerHTML = `<div class="menu frbox">${html}</div>`;
+    // figurinhas: <div data-stk="rifle:dourado" data-own="1"> vira o cartao desenhado
+    this.overlay.querySelectorAll<HTMLElement>('[data-stk]').forEach((el) => {
+      el.prepend(stickerCanvas(el.dataset.stk ?? '', el.dataset.own === '1'));
+    });
+  }
+
+  /** Album de figurinhas. Resolve no VOLTAR. */
+  album(album: Album): Promise<void> {
+    return new Promise((resolve) => {
+      const { have, total } = albumProgress(album);
+      const card = (k: string): string => {
+        const n = album[k] ?? 0;
+        const p = parseKey(k);
+        const rare = n > 0 && p && 'variant' in p && p.variant !== 'normal' ? ` stk-${p.variant}` : '';
+        return `<div class="stk${rare}" data-stk="${k}" data-own="${n > 0 ? 1 : 0}"><span>${n > 0 ? nameOf(k) : '???'}</span>${n > 1 ? `<b>x${n}</b>` : ''}</div>`;
+      };
+      const all = allStickers();
+      const roles = all.filter((k) => !k.startsWith('boss:'));
+      const bosses = all.filter((k) => k.startsWith('boss:'));
+      this.show(`
+        <div class="title small-title">ÁLBUM DE FIGURINHAS</div>
+        <div class="sub">${have} de ${total} figurinhas · raras: ${VARIANTS.filter((v) => v.id !== 'normal').map((v) => `${v.nome} ${Math.round(v.chance * 100)}%`).join(' · ')}<br>Ganhe pacotes jogando: vitória contra a CPU = 3 figurinhas.</div>
+        <div class="act"><b>CHEFES DA CAMPANHA</b></div>
+        <div class="stkgrid">${bosses.map(card).join('')}</div>
+        <div class="act"><b>SOLDADINHOS</b></div>
+        <div class="stkgrid">${roles.map(card).join('')}</div>
+        <button class="mbtn" data-back>${t('menu.voltar')}</button>
+      `);
+      this.overlay.querySelector('[data-back]')?.addEventListener('click', () => resolve());
+    });
+  }
+
+  /** Atos da campanha: um chefe por ato, cada um libera o seguinte. Resolve null no VOLTAR. */
+  campaign(done: Record<string, boolean>): Promise<BossId | null> {
+    return new Promise((resolve) => {
+      const rows = BOSS_ORDER.map((id) => {
+        const d = BOSSES[id];
+        const open = d.ato === 1 || !!done[`c${d.ato - 1}`];
+        const won = !!done[`c${d.ato}`];
+        return `<button class="mbtn" data-a="${id}"${open ? '' : ' disabled'}>ATO ${d.ato}: ${open ? d.nome.toUpperCase() : '🔒 ???'}${won ? ' ✅' : ''}<small>${open ? `${MAPS[d.map].nome} · ${d.dica}` : `Vença o ato ${d.ato - 1} para liberar`}</small></button>`;
+      }).join('');
+      this.show(`
+        <div class="title small-title">OPERAÇÃO CASA</div>
+        <div class="sub">5 atos, um chefe por ato. Derrote o chefe para vencer (a escolta não conta).</div>
+        ${rows}
+        <button class="mbtn" data-back>${t('menu.voltar')}</button>
+      `);
+      this.overlay.querySelectorAll<HTMLButtonElement>('[data-a]').forEach((b) => {
+        b.addEventListener('click', () => resolve(b.dataset.a as BossId));
+      });
+      this.overlay.querySelector('[data-back]')?.addEventListener('click', () => resolve(null));
+    });
   }
 
   /** Esconde o overlay e devolve o controle a partida. */
@@ -58,7 +113,7 @@ export class Menu {
   }
 
   /** Tela de titulo. Resolve com o modo de partida escolhido. */
-  title(hasCampaign: boolean): Promise<MatchKind | 'online' | 'diario'> {
+  title(hasCampaign: boolean): Promise<MatchKind | 'online' | 'diario' | 'album'> {
     return new Promise((resolve) => {
       this.show(`
         <div class="title">${t('jogo.titulo')}<br><small>${t('jogo.subtitulo')}</small></div>
@@ -68,11 +123,12 @@ export class Menu {
         <button class="mbtn" data-k="hot">${t('menu.dois')}<small>${t('menu.doisDesc')}</small></button>
         <button class="mbtn" data-k="diario">DESAFIO DO DIA<small>Mesmo mapa e esquadrão para todo mundo, hoje</small></button>
         <button class="mbtn" data-k="online">ONLINE<small>Jogue com um amigo pela internet (código da sala)</small></button>
+        <button class="mbtn" data-k="album">ÁLBUM DE FIGURINHAS<small>Soldadinhos raros: dourado, transparente, derretido</small></button>
         <div class="small">Teclado: setas/WASD andar e mirar · X ou espaco = A · Z = B · Q = L · E = R · Shift = SELECT · Esc = START</div>
       `);
       this.overlay.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => {
         b.addEventListener('click', () => {
-          const k = b.dataset.k as MatchKind | 'campanha' | 'online' | 'diario';
+          const k = b.dataset.k as MatchKind | 'campanha' | 'online' | 'diario' | 'album';
           resolve(k === 'campanha' && hasCampaign ? 'campanha' : k === 'campanha' ? 'cpu' : k);
         });
       });

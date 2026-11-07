@@ -3,7 +3,7 @@
  * porque os detritos das explosoes e dos tiros usam a cor do chao atingido.
  */
 
-import { BRICK, DIRT, GRASS, SAND, SCORCH, STEEL, TILE, WOOD, type Theme, HULL, ROPE } from '../data/materials';
+import { BRICK, DIRT, GLASS, GRASS, HULL, PLATE, ROPE, SAND, SCORCH, STEEL, TILE, WOOD, type Theme } from '../data/materials';
 import { CARRIER } from '../data/carrier';
 import { hash } from './terrain';
 
@@ -101,5 +101,17 @@ export function colorFor(th: Theme, m: number, x: number, y: number): Rgb3 {
     return [136 + v, 144 + v, 154 + v];
   }
   if (m === ROPE) return (x + y) % 3 === 0 ? [150, 118, 70] : [222, 196, 140];
+  if (m === PLATE) {
+    // porcelana branca com friso azul a cada 3 linhas e brilho de esmalte
+    if (y % 3 === 0) return [70, 110, 200];
+    const v = (n * 8) | 0;
+    return n > 0.93 ? [255, 255, 255] : [236 + v, 238 + v, 242];
+  }
+  if (m === GLASS) {
+    // vidro: azul bem claro, com um reflexo vertical
+    if (x % 9 === 2) return [250, 254, 255];
+    const v = (n * 10) | 0;
+    return [176 + v, 220 + v, 236];
+  }
   return [0, 0, 0];
 }

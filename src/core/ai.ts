@@ -27,6 +27,8 @@ import {
   type Body,
 } from './physics';
 import { aaCovering } from './combat';
+import { bossDist, liveBoss } from './bossBody';
+import { BOSS_TEAM } from '../data/bosses';
 import type { AiPlan, TeamId, Unit, World } from './types';
 
 /** Pontuacao de uma explosao em (x, y). Especificacao secao 9 (evalBoom). */
@@ -73,6 +75,16 @@ export function evalBoom(w: World, team: TeamId, x: number, y: number, boomId: B
     if (occ && occ.team !== team) {
       const d = Math.hypot(w.hide.x - x, w.hide.y - 8 - y);
       if (d < R) s += def.dmg * (1 - d / R) * 0.5;
+    }
+  }
+
+  // chefe: a escorta nao acerta o proprio chefe; os verdes miram nele
+  const boss = liveBoss(w);
+  if (boss) {
+    const d = bossDist(boss, x, y);
+    if (d < R) {
+      const dm = def.dmg * (1 - d / R);
+      s += team === BOSS_TEAM ? -(dm + 25) : dm;
     }
   }
 
@@ -362,7 +374,7 @@ export function ghostPositions(w: World, u: Unit, maxD: number, jump = false): G
         g.y++;
         fall++;
       }
-      if (fall > AI_WEIGHTS.ghostMaxDrop || g.y > waterY(w, g.x) - 4) break;
+      if (fall > AI_WEIGHTS.ghostMaxDrop || g.y > waterY(w, g.x) - 4 || g.y > (w.fallY ?? Infinity) - 2) break;
       if (d >= next) {
         out.push({ x: g.x, y: g.y, dir, d });
         next += AI_WEIGHTS.ghostStep;
@@ -417,7 +429,7 @@ export function simJump(w: World, g: Body, dir: 1 | -1): { x: number; y: number 
     if (vy > 0 && onGround(w, x, y, g.hw)) break;
     if (y > 224) return null;
   }
-  if (Math.abs(x - g.x) < 6 || y > waterY(w, x) - 4) return null;
+  if (Math.abs(x - g.x) < 6 || y > waterY(w, x) - 4 || y > (w.fallY ?? Infinity) - 2) return null;
   return { x, y };
 }
 

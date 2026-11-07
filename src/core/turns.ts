@@ -18,6 +18,7 @@ import {
   WIND_STEP,
   WORLD_W,
 } from '../data/constants';
+import { BOSS_TEAM } from '../data/bosses';
 import { DOCTRINES, DOCTRINE_VALUES } from '../data/doctrines';
 import { ROLES, ROLE_ORDER, TEAM_NAMES, type RoleId } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
@@ -325,6 +326,17 @@ export function startTurn(w: World): void {
     dropReinforcement(w, team, reinforceRole(w, team, rng));
   }
 
+  // chefe: a escorta joga e depois vem ele; sem escorta, ele joga direto
+  const boss = w.boss;
+  if (boss && boss.alive && team === BOSS_TEAM) {
+    boss.acted = false;
+    if (alive.length === 0) {
+      bossPhase(w);
+      w.rngState = rng.save();
+      return;
+    }
+  }
+
   emit(w, { kind: 'turn', team, turnN: w.turnN });
   // primeira vez de cada jogador: lembra onde esta o submarino enterrado
   if (w.turnN <= 2 && !isCpu(w, team) && w.tanks.some((t) => t.kind === 'sub' && t.owner === team && t.state === 'buried')) {
@@ -352,9 +364,27 @@ export function endShot(w: World): void {
 }
 
 /** Quem venceu, ou null se a partida continua. */
+/** Passa a vez para o chefe (ele joga depois da escorta). */
+function bossPhase(w: World): void {
+  const b = w.boss;
+  if (!b) return;
+  b.acted = true;
+  b.state = 'turn';
+  b.t = 0;
+  w.phase = 'boss';
+  w.ai = null;
+  w.turn = { team: BOSS_TEAM, foes: [], friends: [], kills: 0, steel: 0, aa: 0, dmg: 0 };
+}
+
 export function checkWin(w: World): 'win' | 'lose' | 'draw' | null {
   const a0 = w.units.some((u) => u.team === 0 && u.alive);
   const a1 = w.units.some((u) => u.team === 1 && u.alive);
+
+  // chefe: a vitoria e derrota-lo; a escorta nao conta
+  if (w.boss) {
+    if (!w.boss.alive) return a0 ? 'win' : 'draw';
+    return a0 ? null : 'lose';
+  }
 
   if (w.mode === 'rei') {
     if (w.teams[0].score >= 4) return 'win';
@@ -378,6 +408,11 @@ export function checkWin(w: World): 'win' | 'lose' | 'draw' | null {
 
 /** Fecha o turno, anuncia o estrago e passa a vez. */
 export function endTurn(w: World): void {
+  // a escorta terminou: agora e a vez do chefe
+  if (w.boss && w.boss.alive && w.cur === BOSS_TEAM && !w.boss.acted && checkWin(w) === null) {
+    bossPhase(w);
+    return;
+  }
   const T = w.turn;
   if (T) {
     if (T.foes.length >= 2) {
