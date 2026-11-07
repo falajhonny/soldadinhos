@@ -7,7 +7,7 @@
  */
 
 import { G, WORLD_H, WORLD_W } from '../data/constants';
-import { AIR, BRICK, DIRT, GRASS, SCORCH, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, DIRT, GRASS, SCORCH, STEEL, TILE, type Material, HULL } from '../data/materials';
 import { clamp, type Rng } from './rng';
 import type { Pond, World } from './types';
 
@@ -168,7 +168,7 @@ export function groundAt(t: Uint8Array, x: number): number {
   const ix = clamp(Math.round(x), 0, WORLD_W - 1);
   for (let y = 0; y < WORLD_H; y++) {
     const m = t[y * WORLD_W + ix] as Material;
-    if (m === DIRT || m === GRASS || m === TILE) return y;
+    if (m === DIRT || m === GRASS || m === TILE || m === HULL) return y;
   }
   return WORLD_H;
 }

@@ -12,6 +12,10 @@ export const SAND = 5;
 export const WOOD = 6;
 export const TILE = 7;
 export const BRICK = 8;
+/** Casco de plastico do porta-avioes. */
+export const HULL = 9;
+/** Corda de barbante esticada entre os porta-avioes. */
+export const ROPE = 10;
 
 export type Material =
   | typeof AIR
@@ -22,7 +26,9 @@ export type Material =
   | typeof SAND
   | typeof WOOD
   | typeof TILE
-  | typeof BRICK;
+  | typeof BRICK
+  | typeof HULL
+  | typeof ROPE;
 
 export interface MaterialInfo {
   /** Nome legivel, usado em logs e testes. */
@@ -47,6 +53,8 @@ export const MATERIALS: Readonly<Record<Material, MaterialInfo>> = {
   [WOOD]: { name: 'madeira', needsSteelBreaker: false, flammable: true, isFloor: false, crumbles: true },
   [TILE]: { name: 'azulejo', needsSteelBreaker: true, flammable: false, isFloor: true, crumbles: false },
   [BRICK]: { name: 'bloco de montar', needsSteelBreaker: false, flammable: false, isFloor: false, crumbles: false },
+  [HULL]: { name: 'casco de plastico', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [ROPE]: { name: 'corda', needsSteelBreaker: false, flammable: true, isFloor: false, crumbles: false },
 };
 
 /** Tema visual do mapa; muda as cores de terra, capim e fundo. */

@@ -150,6 +150,8 @@ export interface Projectile {
   lockT?: number;
   /** Velocidade do ultimo quique neste quadro (MVP p.hit). */
   hit?: number;
+  /** Missil do caca do porta-avioes (explosao mais forte). */
+  jet?: boolean;
 }
 
 export interface Tank {
@@ -228,7 +230,7 @@ export interface Fire {
 }
 
 /** Tipos de caixa de paraquedas (MVP randomCrateType). */
-export type CrateType = 'med' | 'ammo' | 'gold' | 'para' | 'parts' | 'trap' | 'radio';
+export type CrateType = 'med' | 'ammo' | 'gold' | 'para' | 'parts' | 'trap' | 'radio' | 'rope' | 'jetpart';
 
 /** Caixa largada pelo aviao. */
 export interface Crate {
@@ -289,6 +291,8 @@ export interface Pond {
   x0: number;
   x1: number;
   level: number;
+  /** Piscina funda: agua tambem embaixo do que boia (casco do porta-avioes). */
+  deep?: boolean;
 }
 
 /** Entrega que um aviao solta ao passar por um x: um paraquedista ou pecas. */
@@ -414,6 +418,24 @@ export interface TeamState {
   lastDocs: DoctrineId[];
   /** Pontos no Rei da Lata. */
   score: number;
+  /** Porta-avioes: pecas do caca juntadas (5 monta). */
+  jetParts?: number;
+  /** O caca esta voando; pousa no comeco da proxima vez do time. */
+  jetAway?: boolean;
+  /** Vezes do time reabastecendo antes de poder voar de novo. */
+  jetCool?: number;
+}
+
+/** Caca do porta-avioes em voo. */
+export interface JetFlight {
+  team: TeamId;
+  x: number;
+  y: number;
+  vx: number;
+  dir: 1 | -1;
+  /** x onde solta o missil. */
+  tx: number;
+  dropped: boolean;
 }
 
 /** Acumulador do turno, para os anuncios de estrago. */
@@ -557,6 +579,9 @@ export interface World {
   windVis: number;
   water: number;
   suddenDeath: boolean;
+  /** Mapa porta-avioes (pecas do caca e corda). */
+  carrier?: boolean;
+  jet?: JetFlight | null;
   /** O colete salva-vidas cai na morte subita. */
   vestOn?: boolean;
   vest?: Vest | null;

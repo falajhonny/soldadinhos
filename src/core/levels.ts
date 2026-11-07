@@ -358,6 +358,8 @@ export function createWorld(cfg: MatchConfig): World {
     windVis: 0,
     water: WATER_START,
     suddenDeath: false,
+    carrier: def.carrier ?? false,
+    jet: null,
     vestOn: cfg.vest ?? false,
     vest: null,
     weather: finalWeather,

@@ -5,7 +5,8 @@
  */
 
 import { WORLD_H as H, WORLD_W as W } from '../data/constants';
-import { AIR, BRICK, DIRT, GRASS, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, DIRT, GRASS, HULL, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { CARRIER } from '../data/carrier';
 import type { MapId } from '../data/maps';
 import type { Pond } from './types';
 
@@ -240,12 +241,41 @@ function buildBedroom(b: Builder): void {
   b.rect(281, 290, b.surfaceAt(285) - 24, b.surfaceAt(285) + 2, BRICK);
 }
 
+/**
+ * Porta-avioes: piscina de fundo azulejado com dois porta-avioes de plastico,
+ * proa contra proa, e agua no meio.
+ */
+function buildCarrier(b: Builder): void {
+  const C = CARRIER;
+  b.rect(0, W - 1, C.floor, H - 1, TILE);
+  b.ponds.push({ x0: 0, x1: W - 1, level: C.sea, deep: true });
+  C.hulls.forEach(([x0, x1], team) => {
+    const bow = team === 0 ? x1 : x0;
+    const stern = team === 0 ? x0 : x1;
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+      // proa afinando por baixo; popa reta com um chanfro
+      const fromBow = Math.abs(bow - x);
+      const fromStern = Math.abs(x - stern);
+      let keel: number = C.keel;
+      if (fromBow < 30) keel = Math.round(C.deck + 6 + ((C.keel - C.deck - 6) * fromBow) / 30);
+      if (fromStern < 6) keel = Math.min(keel, C.keel - (6 - fromStern) * 2);
+      b.rect(x, x, C.deck, keel, HULL);
+    }
+  });
+  for (const [x0, x1, hgt] of C.islands) {
+    b.rect(x0, x1, C.deck - hgt, C.deck - 1, HULL);
+    // mastro de antena
+    b.rect(Math.round((x0 + x1) / 2), Math.round((x0 + x1) / 2) + 1, C.deck - hgt - 8, C.deck - hgt - 1, STEEL);
+  }
+}
+
 const BUILDERS: Record<MapId, (b: Builder) => void> = {
   quintal: buildSkirmish,
   areia: buildSandbox,
   cozinha: buildKitchen,
   quarto: buildBedroom,
   boss1: buildBoss1,
+  porta: buildCarrier,
 };
 
 /** Monta o terreno do mapa exatamente como o MVP. */

@@ -4,6 +4,7 @@
  */
 
 import { DIRT, SAND, STEEL, BRICK, TILE, type Material, type Theme } from './materials';
+import { CARRIER } from './carrier';
 import { WORLD_W } from './constants';
 
 /** Gaussiana subtraida da altura base: morro, ninho ou morrinho. */
@@ -109,6 +110,8 @@ export interface MapDef {
   readonly flags: readonly number[];
   /** Posicao do boss; ausente = mapa sem boss. */
   readonly boss?: number;
+  /** Porta-avioes: pecas do caca e corda entre os navios. */
+  readonly carrier?: boolean;
 }
 
 /** Quintal: mapa de referencia de equilibrio da batalha rapida. */
@@ -336,7 +339,36 @@ const boss1: MapDef = {
   boss: 410,
 };
 
-export type MapId = 'quintal' | 'areia' | 'cozinha' | 'quarto' | 'boss1';
+/** Porta-avioes: dois porta-avioes de brinquedo na piscina do quintal. */
+const porta: MapDef = {
+  nome: 'Porta-aviões',
+  theme: 'yard',
+  base: CARRIER.deck,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [46, 100, 136, 172],
+    [465, 411, 375, 339],
+  ],
+  aa: [26, 485],
+  tanks: [],
+  hide: null,
+  props: [
+    { type: 'barrel', x: 118 },
+    { type: 'barrel', x: 393 },
+  ],
+  flags: [12, 499],
+  carrier: true,
+};
+
+export type MapId = 'quintal' | 'areia' | 'cozinha' | 'quarto' | 'boss1' | 'porta';
 
 export const MAPS: Readonly<Record<MapId, MapDef>> = {
   quintal,
@@ -344,10 +376,11 @@ export const MAPS: Readonly<Record<MapId, MapDef>> = {
   cozinha,
   quarto,
   boss1,
+  porta,
 };
 
 /** Mapas disponiveis na batalha rapida. */
-export const SKIRMISH_MAPS: readonly MapId[] = ['quintal', 'areia', 'cozinha', 'quarto'];
+export const SKIRMISH_MAPS: readonly MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta'];
 
 /** Objetos de cenario. Especificacao secao 7. */
 export const PROPS: Readonly<

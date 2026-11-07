@@ -36,6 +36,7 @@ import {
   WORLD_W,
 } from '../data/constants';
 import { AI_WEIGHTS } from '../data/difficulty';
+import { BOOMS } from '../data/booms';
 import { DOCTRINE_VALUES } from '../data/doctrines';
 import { BULLETS, FLAMER, MEDKIT, ROLES, ROLE_ORDER } from '../data/roles';
 import { PROPS, STRUCTURES } from '../data/maps';
@@ -102,6 +103,7 @@ const BOMBER_DELAY = 60;
 import { Planner, RUN_UP, launcherSpot, subSpot, waterAhead } from './ai';
 import { makeUnit } from './levels';
 import { spawnVest, stepVest } from './vest';
+import { JET_AI_MIN, JET_CALL, addJetPart, jetBlast, jetBusy, jetReady, jetTarget, launchJet, stepJet, tieRope } from './carrier';
 import type { Crate, FrameInput, Unit, World } from './types';
 
 /** Projetos do engenheiro, na ordem em que as setas percorrem. */
@@ -126,6 +128,7 @@ export function step(w: World, input: FrameInput): void {
 
   stepWind(w);
   stepPlanes(w);
+  stepJet(w);
   stepCrates(w);
   stepVest(w);
   stepBalls(w);
@@ -565,6 +568,10 @@ function openCrate(w: World, c: Crate, u: Unit): void {
     const n = hasDoctrine(w, u.team, 'semcura') ? 15 : 30;
     heal(w, u, n);
     emit(w, { kind: 'banner', text: `CURATIVO! +${n}` });
+  } else if (c.type === 'rope') {
+    tieRope(w);
+  } else if (c.type === 'jetpart') {
+    addJetPart(w, u.team);
   } else if (c.type === 'parts') {
     inv.parts++;
     emit(w, { kind: 'banner', text: 'PEÇAS DE MONTAR! 🔧 +1' });
@@ -729,8 +736,9 @@ function stepProjectiles(w: World): void {
       continue;
     }
     const role = ROLES[p.src.role as keyof typeof ROLES] ?? undefined;
-    const boomId = role?.boom ?? (p.type === 'tshell' ? 'tshell' : 'grenade');
+    const boomId = p.jet ? 'jet' : (role?.boom ?? (p.type === 'tshell' ? 'tshell' : 'grenade'));
     explode(w, p.x, p.y, boomId, p.src);
+    jetBlast(w, p.x, p.y, BOOMS[boomId].r);
   }
 }
 
@@ -1528,7 +1536,7 @@ function stepFire(w: World, input: FrameInput): void {
     if (w.retreatIdle >= RETREAT_IDLE_FRAMES) w.retreat = 0;
   }
 
-  if (settled(w)) {
+  if (settled(w) && !jetBusy(w)) {
     w.settle++;
     if (w.settle >= SETTLE_FRAMES) {
       resetPlanner();
@@ -1610,6 +1618,14 @@ function stepAi(w: World): void {
     if (done && A.t > AI_WEIGHTS.thinkFrames) {
       A.plan = planner.result();
       planner = null;
+      if (jetReady(w, w.cur)) {
+        const jt = jetTarget(w, w.cur);
+        if (jt.value >= JET_AI_MIN && (!A.plan || jt.value >= A.plan.score)) {
+          launchJet(w);
+          A.stage = 'done';
+          return;
+        }
+      }
       if (!A.plan) {
         emit(w, { kind: 'banner', text: 'CPU PASSOU A VEZ' });
         endShot(w);
@@ -1813,7 +1829,9 @@ function applyCommands(w: World, input: FrameInput): void {
       emit(w, { kind: 'sfx', name: 'sel' });
     }
   }
-  if (input.call >= 0 && w.phase === 'aim') {
+  if (input.call === JET_CALL) {
+    launchJet(w);
+  } else if (input.call >= 0 && w.phase === 'aim') {
     const role = ROLE_ORDER[input.call];
     if (w.teams[w.cur].inv.para <= 0) emit(w, { kind: 'banner', text: 'SEM REFORÇO NA MOCHILA: PEGUE UM RÁDIO 📻' });
     else if (role) dropReinforcement(w, w.cur, role);

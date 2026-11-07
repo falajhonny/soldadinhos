@@ -279,6 +279,10 @@ function crateValue(w: World, team: TeamId, u: Unit, type: string): number {
       return 14;
     case 'parts':
       return 11;
+    case 'jetpart':
+      return 26;
+    case 'rope':
+      return 18;
     default:
       return 0;
   }

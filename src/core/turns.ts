@@ -25,6 +25,7 @@ import { Rng, clamp } from './rng';
 import { cheer, emit, heal, hurt, teamDoctrines } from './combat';
 import { surfaceAt } from './terrain';
 import { vestDropX, vestTick, vestWinner } from './vest';
+import { carrierDrops, jetTurn } from './carrier';
 import type { CrateType, PlaneDrop, TeamId, World } from './types';
 
 /** Unidade ativa do time da vez. */
@@ -290,6 +291,11 @@ export function startTurn(w: World): void {
   }
 
   rollEvent(w, rng);
+
+  // porta-avioes: caca pousa/reabastece; pecas e corda caem de aviao
+  jetTurn(w, team);
+  const cd = carrierDrops(w, rng);
+  if (cd.length) callPlane(w, cd, rng.chance(0.5) ? 1 : -1);
 
   // unidade ativa: gira entre os vivos do time
   const alive = w.units.filter((u) => u.team === team && u.alive);

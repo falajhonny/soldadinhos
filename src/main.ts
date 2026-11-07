@@ -4,6 +4,7 @@
  */
 
 
+import { JET_CALL, jetReady } from './core/carrier';
 import { ROLES, ROLE_ORDER, type RoleId } from './data/roles';
 import { Rng } from './core/rng';
 import { createWorld, makeUnit } from './core/levels';
@@ -268,7 +269,8 @@ class App {
     const mine = this.net ? w.cur === this.net.team : w.matchKind === 'hot' || w.cur === 0;
     if (!mine) return;
     const inv = w.teams[w.cur].inv;
-    if (inv.para <= 0) {
+    const jet = jetReady(w, w.cur);
+    if (inv.para <= 0 && !jet) {
       this.audio.play('blip');
       this.hud.pushBanner('SEM REFORÇO: PEGUE UM RÁDIO 📻');
       return;
@@ -278,7 +280,18 @@ class App {
     this.controls.releaseAll();
     this.audio.play('sel');
     this.pauseBox.show([
-      ...ROLE_ORDER.map((r, i) => ({
+      ...(jet
+        ? [
+            {
+              label: () => '✈ DECOLAR O CAÇA (míssil poderoso)',
+              act: () => {
+                this.pauseBox.close();
+                this.controls.callRole(JET_CALL);
+              },
+            },
+          ]
+        : []),
+      ...(inv.para > 0 ? ROLE_ORDER : []).map((r, i) => ({
         label: () => `🪂 ${ROLES[r].icon} ${ROLES[r].nome.toUpperCase()}`,
         act: () => {
           this.pauseBox.close();
