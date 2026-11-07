@@ -195,8 +195,7 @@ function checkFlag(w: World): void {
 /* ------------------------------------------------------------------ unidades */
 
 function stepUnits(w: World): void {
-  for (const u of w.units) u.moving = false;
-  for (const t of w.tanks) t.moving = false;
+  // a fisica le o "andou no quadro anterior" (balanco da antena) antes de zerar
   for (const u of w.units) {
     stepUnit(
       w,
@@ -209,6 +208,7 @@ function stepUnits(w: World): void {
         void unit;
       },
     );
+    u.moving = false;
   }
 }
 
@@ -220,6 +220,7 @@ function stepTanks(w: World): void {
     if (!t) continue;
     t.recoil = Math.max(0, t.recoil - 0.3);
     t.ant += (-t.ant * 0.15 - (t.moving ? t.facing * 0.2 : 0) - t.recoil * 0.3) * 0.5;
+    t.moving = false;
     if (!t.alive) continue;
 
     if (t.state === 'buried') {

@@ -9,12 +9,7 @@
 import { G, WORLD_H, WORLD_W } from '../data/constants';
 import { AIR, BRICK, DIRT, GRASS, SCORCH, STEEL, TILE, type Material, HULL } from '../data/materials';
 import { clamp, type Rng } from './rng';
-import type { Pond, World } from './types';
-
-/** Cria um terreno vazio. */
-export function createTerrain(): Uint8Array {
-  return new Uint8Array(WORLD_W * WORLD_H);
-}
+import type { World } from './types';
 
 /** Material em (x, y); fora do mundo e ar. */
 export function matAt(t: Uint8Array, x: number, y: number): Material {
@@ -182,37 +177,6 @@ export function surfaceAt(t: Uint8Array, x: number): number {
   return WORLD_H;
 }
 
-/** Primeiro pixel solido descendo a partir de y. */
-export function floorBelow(t: Uint8Array, x: number, y: number): number {
-  let iy = Math.floor(y);
-  while (iy < WORLD_H && !solid(t, x, iy)) iy++;
-  return iy;
-}
-
-/** Preenche o terreno a partir de um campo de alturas: 3 px de capim no topo, terra abaixo (MVP fillHeights). */
-export function fillHeights(t: Uint8Array, h: readonly number[]): void {
-  for (let x = 0; x < WORLD_W; x++) {
-    const hh = Math.round(h[x] ?? WORLD_H);
-    for (let y = Math.max(0, hh); y < WORLD_H; y++) t[y * WORLD_W + x] = y < hh + 3 ? GRASS : DIRT;
-  }
-}
-
-/**
- * Cava uma bacia no campo de alturas e devolve a lagoa correspondente.
- * Bordas de 5 px, fundo a borda+16, nivel da agua a borda+3.
- */
-export function digPond(h: number[], x0: number, x1: number): Pond {
-  const rim = Math.round(
-    Math.max(h[x0 - 3] ?? 0, h[x1 + 3] ?? 0, h[x0] ?? 0, h[x1] ?? 0),
-  );
-  for (let x = x0 - 2; x <= x1 + 2; x++) {
-    if (x < 0 || x >= WORLD_W) continue;
-    const k = Math.min(x - x0 + 2, x1 + 2 - x) / 5;
-    h[x] = Math.max(h[x] ?? rim, rim + Math.min(1, Math.max(0, k)) * 16);
-  }
-  return { x0: x0 - 1, x1: x1 + 1, level: rim + 3 };
-}
-
 /** Escreve um retangulo de material. */
 export function rect(
   t: Uint8Array,
@@ -233,21 +197,6 @@ export function rect(
   }
 }
 
-/** Eleva um barranco de 6 px e cava a frente, formando uma trincheira. */
-export function foxhole(h: number[], x: number, dir: 1 | -1): void {
-  for (let dx = -7; dx <= 7; dx++) {
-    const i = x + dx;
-    if (i < 0 || i >= WORLD_W) continue;
-    h[i] = (h[i] ?? 0) + 6 * (1 - (dx * dx) / 56);
-  }
-  for (let k = 7; k <= 13; k++) {
-    const i = x + dir * k;
-    if (i < 0 || i >= WORLD_W) continue;
-    const t = (k - 7) / 6;
-    h[i] = (h[i] ?? 0) - 5 * Math.sin(t * Math.PI);
-  }
-}
-
 /**
  * Normal da superficie em (x, y): soma dos vetores para os pixels solidos de um
  * quadrado 7x7. Usada para a granada quicar.
@@ -265,17 +214,6 @@ export function normalAt(t: Uint8Array, x: number, y: number): { x: number; y: n
   }
   const l = Math.hypot(nx, ny);
   return l > 0 ? { x: nx / l, y: ny / l } : { x: 0, y: -1 };
-}
-
-/** Conta pixels solidos acima de um tanque enterrado (72 amostras). */
-export function coverAbove(t: Uint8Array, x: number, y: number): number {
-  let n = 0;
-  for (let px = x - 11; px <= x + 11; px += 2) {
-    for (let py = y - 26; py <= y - 15; py += 2) {
-      if (solid(t, px, py)) n++;
-    }
-  }
-  return n;
 }
 
 /** O aco foi rompido o suficiente para anunciar barricada rompida. */

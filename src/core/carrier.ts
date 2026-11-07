@@ -131,8 +131,11 @@ export function jetTurn(w: World, team: TeamId): void {
     T.jetAway = false;
     T.jetCool = JET_REARM;
     emit(w, { kind: 'banner', text: '✈ CAÇA POUSOU NO PORTA-AVIÕES: REABASTECENDO' });
-  } else if ((T.jetCool ?? 0) > 0) {
-    T.jetCool = (T.jetCool ?? 0) - 1;
+    return;
+  }
+  const cool = T.jetCool ?? 0;
+  if (cool > 0) {
+    T.jetCool = cool - 1;
     if (T.jetCool === 0 && (T.jetParts ?? 0) >= CARRIER.jetParts) {
       emit(w, { kind: 'banner', text: '✈ CAÇA PRONTO PARA DECOLAR (L)' });
     }
