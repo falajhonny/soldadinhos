@@ -1,0 +1,620 @@
+/**
+ * Planejador da CPU. Especificacao secao 9.
+ *
+ * A CPU simula os tiros com stepProj, a MESMA funcao do jogo, escolhe o plano de
+ * maior pontuacao e so depois aplica um erro conforme a dificuldade. O erro e
+ * sempre pequeno e continuo: nunca um tiro absurdo, nunca um tiro perfeito.
+ */
+
+import { AI_WEIGHTS, DIFFICULTIES } from '../data/difficulty';
+import { BOOMS, type BoomId } from '../data/booms';
+import { BULLETS, FLAMER, MEDKIT, ROLES } from '../data/roles';
+import { STRUCTURES } from '../data/maps';
+import { Rng, clamp } from './rng';
+import { solid, waterY } from './terrain';
+import {
+  aimDir,
+  bodyHits,
+  hitBodies,
+  makeProj,
+  muzzle,
+  onGround,
+  raycast,
+  stepProj,
+  vehicleProj,
+  walkStep,
+  type Body,
+} from './physics';
+import { aaCovering } from './combat';
+import type { AiPlan, TeamId, Unit, World } from './types';
+
+/** Pontuacao de uma explosao em (x, y). Especificacao secao 9 (evalBoom). */
+export function evalBoom(w: World, team: TeamId, x: number, y: number, boomId: BoomId): number {
+  const def = BOOMS[boomId];
+  const R = def.r * 1.75;
+  let s = 0;
+  const hasMissile = w.units.some(
+    (u) => u.alive && u.team === team && u.role === 'radio' && u.ammo !== 0,
+  );
+
+  for (const u of w.units) {
+    if (!u.alive || u.hidden) continue;
+    const tank = u.inTank >= 0 ? w.tanks[u.inTank] : undefined;
+    const ux = tank ? tank.x : u.x;
+    const uy = tank ? tank.y : u.y;
+    const d = Math.hypot(ux - x, uy - u.hh / 2 - y);
+    if (d >= R) continue;
+    const dm = def.dmg * (1 - d / R);
+    if (u.team !== team) {
+      if (tank) s += dm * AI_WEIGHTS.inTank;
+      else if (u.role === 'launcher') s += dm * AI_WEIGHTS.launcherMul + AI_WEIGHTS.launcherBonus;
+      else if (u.vip) s += dm * AI_WEIGHTS.vipMul;
+      else s += dm;
+      if (!tank && dm >= u.hp) s += AI_WEIGHTS.killBonus;
+    } else {
+      s -= dm * AI_WEIGHTS.friendlyFire + (dm >= u.hp ? AI_WEIGHTS.friendlyKill : 0);
+    }
+  }
+
+  for (const st of w.structs) {
+    if (!st.alive || st.team === team) continue;
+    const reach = def.r * 1.4;
+    const d = Math.hypot(st.x - x, st.y - 6 - y);
+    if (d >= reach) continue;
+    s +=
+      def.dmg *
+      (1 - d / reach) *
+      (hasMissile ? AI_WEIGHTS.aaWithRadio : AI_WEIGHTS.aaWithoutRadio);
+  }
+
+  if (w.hide?.alive && w.hide.occ >= 0) {
+    const occ = w.units[w.hide.occ];
+    if (occ && occ.team !== team) {
+      const d = Math.hypot(w.hide.x - x, w.hide.y - 8 - y);
+      if (d < R) s += def.dmg * (1 - d / R) * 0.5;
+    }
+  }
+
+  s += digValue(w, team, x, y, def.r);
+
+  // sem dano nenhum, prefere cair perto do inimigo mais proximo
+  if (s === 0) {
+    let md = Number.POSITIVE_INFINITY;
+    for (const u of w.units) {
+      if (u.alive && u.team !== team && !u.hidden) md = Math.min(md, Math.hypot(u.x - x, u.y - y));
+    }
+    if (Number.isFinite(md)) s = -md * AI_WEIGHTS.movePerPx;
+  }
+  return s;
+}
+
+/** Veiculo enterrado que este time pode desenterrar e usar. */
+function myBuried(w: World, team: TeamId): World['tanks'] {
+  return w.tanks.filter(
+    (t) => t.alive && t.state === 'buried' && (t.owner === team || (t.owner < 0 && t.kind === 'tank')),
+  );
+}
+
+/**
+ * Valor de cavar: uma explosao acima do proprio submarino (ou do tanque)
+ * enterrado tira terra de cima dele. Vale menos que ferir o inimigo, mais que
+ * um tiro perdido, entao a CPU cava quando nao tem alvo bom.
+ */
+function digValue(w: World, team: TeamId, x: number, y: number, r: number): number {
+  let s = 0;
+  for (const t of myBuried(w, team)) {
+    if (y > t.y + 2) continue;
+    const reach = r + 28;
+    const d = Math.hypot(t.x - x, t.y - 10 - y);
+    if (d < reach) s += DIG_VALUE * (t.kind === 'sub' ? 1 : 0.8) * (1 - d / reach);
+  }
+  return s;
+}
+/** Pontos de uma explosao bem em cima do veiculo enterrado. */
+const DIG_VALUE = 16;
+
+/** Veiculo pronto, vazio e deste time, que uma posicao alcanca. */
+function vehicleAt(w: World, team: TeamId, x: number, y: number): World['tanks'][number] | null {
+  for (const t of w.tanks) {
+    if (!t.alive || t.state !== 'ok' || t.driver >= 0) continue;
+    if (t.owner >= 0 && t.owner !== team) continue;
+    if (t.kind === 'sub' && t.ammo === 0) continue;
+    const range = t.kind === 'sub' ? STRUCTURES.sub.enterRange : STRUCTURES.tank.enterRange;
+    if (Math.abs(x - t.x) < range - 2 && Math.abs(y - t.y) < (t.kind === 'sub' ? 12 : 8)) return t;
+  }
+  return null;
+}
+
+/** Pontuacao de um kit medico em (x, y). */
+export function evalHeal(w: World, team: TeamId, x: number, y: number): number {
+  let s = 0;
+  for (const u of w.units) {
+    if (!u.alive || u.hidden) continue;
+    if (Math.hypot(u.x - x, u.y - 8 - y) >= MEDKIT.radius) continue;
+    const h = Math.min(MEDKIT.heal, u.max - u.hp);
+    s += u.team === team ? h : -h;
+  }
+  return s * 0.9;
+}
+
+/** Valor de uma caixa para a CPU (a armadilha parece kit medico). */
+function crateValue(w: World, team: TeamId, u: Unit, type: string): number {
+  switch (type) {
+    case 'radio':
+      return 30;
+    case 'med':
+    case 'trap':
+      return u.hp < u.max ? Math.min(28, (u.max - u.hp) * 0.45) + 4 : 6;
+    case 'gold':
+      return 15;
+    case 'ammo':
+      return w.units.some((o) => o.alive && o.team === team && o.role === 'radio') ? 13 : 10;
+    case 'para':
+      return 14;
+    case 'parts':
+      return 11;
+    default:
+      return 0;
+  }
+}
+
+/**
+ * Pontos por caixas pousadas que a unidade pega ao andar `dist` na direcao
+ * `dir` (o caminho cobre de u.x ate u.x + dir*dist).
+ */
+export function crateBonus(w: World, team: TeamId, p: { uid: number; dir: number; dist: number }): number {
+  const u = w.units[p.uid];
+  if (!u || u.inTank >= 0 || ROLES[u.role].vehicle) return 0;
+  const x0 = Math.min(u.x, u.x + p.dir * p.dist) - 6;
+  const x1 = Math.max(u.x, u.x + p.dir * p.dist) + 6;
+  let v = 0;
+  for (const c of w.crates) {
+    if (!c.alive || c.para) continue;
+    if (c.team !== undefined && c.team !== team) continue;
+    if (c.x < x0 || c.x > x1 || Math.abs(c.y - u.y) > 30) continue;
+    v += crateValue(w, team, u, c.type);
+  }
+  return v;
+}
+
+/** Posicao alcancavel andando. */
+export interface Ghost {
+  x: number;
+  y: number;
+  dir: -1 | 0 | 1;
+  d: number;
+}
+
+/**
+ * Posicoes alcancaveis: a atual e, para cada lado, uma a cada 16 px.
+ * Para se cair mais de 10 px ou chegar perto da agua.
+ */
+export function ghostPositions(w: World, u: Unit, maxD: number): Ghost[] {
+  const out: Ghost[] = [{ x: u.x, y: u.y, dir: 0, d: 0 }];
+  if (u.role === 'sub') return out;
+
+  for (const dir of [-1, 1] as const) {
+    const g: Body = { x: u.x, y: u.y, hw: u.hw, hh: u.hh, spd: u.spd, step: u.step };
+    let d = 0;
+    let next = AI_WEIGHTS.ghostStep;
+    for (let k = 0; k < 400 && d < maxD; k++) {
+      if (!walkStep(w, g, dir)) break;
+      d += u.spd;
+      let fall = 0;
+      while (!onGround(w, g.x, g.y, g.hw) && fall < 40) {
+        g.y++;
+        fall++;
+      }
+      if (fall > AI_WEIGHTS.ghostMaxDrop || g.y > waterY(w, g.x) - 4) break;
+      if (d >= next) {
+        out.push({ x: g.x, y: g.y, dir, d });
+        next += AI_WEIGHTS.ghostStep;
+      }
+    }
+  }
+  return out;
+}
+
+/** Clona uma unidade numa posicao, para simular um tiro dali. */
+function ghostUnit(u: Unit, pos: Ghost): Unit {
+  return { ...u, x: pos.x, y: pos.y };
+}
+
+/**
+ * Busca o melhor plano, cedendo o controle de tempo em tempo.
+ *
+ * Um esquadrao de armas de arco gera cerca de 2.000 simulacoes de tiro, o que
+ * levava mais de um segundo num unico quadro no MVP. Aqui a busca e um gerador:
+ * `Planner` consome um orcamento de milissegundos por quadro, entao a CPU pensa
+ * durante varios quadros sem derrubar os 60 fps.
+ *
+ * Nao muta o mundo: `stepProj` roda sobre projeteis descartaveis.
+ */
+function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, void> {
+  let best: AiPlan | null = null;
+  /** Simulacoes desde o ultimo yield. */
+  let sims = 0;
+  const consider = (p: Omit<AiPlan, 'score'>, score: number): void => {
+    // passar por cima de uma caixa ou radio no caminho vale pontos extras
+    const s2 = p.kind === 'crate' ? score : score + crateBonus(w, team, p);
+    if (!best || s2 > best.score) best = { ...p, score: s2 };
+  };
+
+  const mine = w.units.filter((u) => u.alive && u.team === team && !u.para && u.placed);
+  const foes = w.units.filter((u) => u.alive && u.team !== team && !u.hidden);
+  if (foes.length === 0) return null;
+
+  for (const u of mine) {
+    if (u.hidden) continue;
+    if (u.inTank >= 0) {
+      // ja pilotando: simula o canhao do tanque ou o missil do submarino
+      const t = w.tanks[u.inTank];
+      if (!t || t.state !== 'ok' || (t.kind === 'sub' && t.ammo === 0)) continue;
+      const amin = t.kind === 'sub' ? 15 : -10;
+      const amax = t.kind === 'sub' ? 85 : 70;
+      const boom = t.kind === 'sub' ? 'smissile' : 'tshell';
+      const id0 = w.nextProjId;
+      for (const facing of [-1, 1] as const) {
+        const gt = { ...t, facing };
+        for (let aim = amin; aim <= amax; aim += 5) {
+          for (let pw = 0.25; pw <= 1.001; pw += 0.075) {
+            if (++sims >= PLAN_SIMS_PER_YIELD) {
+              sims = 0;
+              yield;
+            }
+            const p = vehicleProj(w, u, gt, aim, pw, false);
+            w.nextProjId = id0;
+            let landed = false;
+            for (let k = 0; k < AI_WEIGHTS.simFrames; k++) {
+              const ev = stepProj(w, p, w.wind);
+              if (ev === 'boom') {
+                landed = true;
+                break;
+              }
+              if (ev !== null) break;
+            }
+            if (!landed) continue;
+            // municao do submarino e rara: so vale num tiro que fere de verdade
+            const score = evalBoom(w, team, p.x, p.y, boom) - (t.kind === 'sub' ? 6 : 0);
+            consider({ uid: u.id, kind: 'shot', dir: 0, dist: 0, facing, aim, power: pw }, score + 4);
+          }
+        }
+      }
+      continue;
+    }
+    const positions = ghostPositions(w, u, w.fuel);
+
+    // veiculo desenterrado por perto: entrar nele e parte da estrategia
+    if (!ROLES[u.role].vehicle && !u.vip) {
+      for (const p of positions) {
+        const t = vehicleAt(w, team, p.x, p.y);
+        if (!t) continue;
+        const v = t.kind === 'sub' ? 22 + t.ammo * 4 : 26;
+        consider(
+          { uid: u.id, kind: 'enter', dir: p.dir, dist: p.d, facing: u.facing, aim: u.aim, power: 0 },
+          v - p.d * AI_WEIGHTS.movePerPx - (u.hp <= 30 ? 0 : 2),
+        );
+        break;
+      }
+    }
+
+    // so buscar uma caixa/radio, quando nada melhor aparecer
+    for (const p of positions) {
+      if (p.d === 0 || ROLES[u.role].vehicle) continue;
+      const v = crateBonus(w, team, { uid: u.id, dir: p.dir, dist: p.d });
+      if (v > 0) {
+        consider({ uid: u.id, kind: 'crate', dir: p.dir, dist: p.d, facing: u.facing, aim: u.aim, power: 0 }, v - 4);
+      }
+    }
+
+    // ferido ou Rei da Lata: ir para o esconderijo
+    const hide = w.hide;
+    if (
+      hide?.alive &&
+      hide.occ < 0 &&
+      hide.lock <= 0 &&
+      (u.hp <= 45 || w.mode === 'rei') &&
+      !ROLES[u.role].vehicle
+    ) {
+      for (const p of positions) {
+        if (Math.abs(p.x - hide.x) < 5 && Math.abs(p.y - hide.y) < 6) {
+          consider(
+            { uid: u.id, kind: 'hide', dir: p.dir, dist: p.d, facing: u.facing, aim: u.aim, power: 0 },
+            w.mode === 'rei' ? 60 : 40 + (45 - u.hp),
+          );
+        }
+      }
+    }
+
+    if (u.role === 'engineer') {
+      if (w.teams[team].inv.parts > 0 && !w.units.some((o) => o.alive && o.team === team && o.role === 'launcher')) {
+        consider(
+          { uid: u.id, kind: 'build', dir: 0, dist: 0, facing: u.facing, aim: u.aim, power: 0, bp: 1 },
+          26,
+        );
+      }
+      const near = foes.reduce((a, b) => (Math.abs(a.x - u.x) < Math.abs(b.x - u.x) ? a : b));
+      consider(
+        {
+          uid: u.id,
+          kind: 'build',
+          dir: 0,
+          dist: 0,
+          facing: near.x > u.x ? 1 : -1,
+          aim: u.aim,
+          power: 0,
+          bp: 0,
+        },
+        4,
+      );
+      continue;
+    }
+
+    if (u.role === 'flamer') {
+      for (const pos of positions) {
+        const gu = ghostUnit(u, pos);
+        for (const f of foes) {
+          if (f.inTank >= 0) continue;
+          const dx = f.x - gu.x;
+          const dy = f.y - gu.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > FLAMER.range + 8 || dist < 6) continue;
+          const facing: 1 | -1 = dx >= 0 ? 1 : -1;
+          const aim = clamp((Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI, -60, 60);
+          const m = muzzle(gu, facing, aim, 12);
+          const h = raycast(w, m.x, m.y, m.dx, m.dy, 90, u.id);
+          if (h.unit?.id === f.id) {
+            consider(
+              { uid: u.id, kind: 'shot', dir: pos.dir, dist: pos.d, facing, aim, power: 0 },
+              24 + (f.burn > 0 ? 0 : 10) + (f.vip ? 15 : 0) - pos.d * AI_WEIGHTS.movePerPx,
+            );
+          }
+        }
+      }
+      continue;
+    }
+
+    for (const pos of positions) {
+      const gu = ghostUnit(u, pos);
+      const movePenalty = pos.d * AI_WEIGHTS.movePerPx;
+
+      if (u.role === 'rifle' || u.role === 'sniper') {
+        const b = u.role === 'sniper' ? BULLETS.sniper : BULLETS.rifle;
+        const totalDmg = u.role === 'sniper' ? b.dmg : b.dmg * BULLETS.rifle.shots;
+        for (const f of foes) {
+          const tank = f.inTank >= 0 ? w.tanks[f.inTank] : undefined;
+          const fx = tank ? tank.x : f.x;
+          const fy = tank ? tank.y : f.y;
+          const dx = fx - gu.x;
+          const dy = fy - 8 - (gu.y - 8);
+          const dist = Math.hypot(dx, dy);
+          if (dist > b.range) continue;
+          const facing: 1 | -1 = dx >= 0 ? 1 : -1;
+          const aim = (Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI;
+          if (Math.abs(aim) > 85) continue;
+          const m = muzzle(gu, facing, aim, 12);
+          const h = raycast(w, m.x, m.y, m.dx, m.dy, b.range + 10, u.id);
+          if (h.unit?.id !== f.id || tank || f.role === 'sub') continue;
+          consider(
+            { uid: u.id, kind: 'shot', dir: pos.dir, dist: pos.d, facing, aim, power: 0 },
+            totalDmg -
+              4 +
+              (f.hp <= totalDmg ? AI_WEIGHTS.killBonusBullet : 0) +
+              (f.role === 'launcher' ? 30 : 0) -
+              dist * AI_WEIGHTS.movePerPx -
+              movePenalty,
+          );
+        }
+        // fuzileiro sem tiro: fica de vigia virado para o inimigo mais proximo
+        if (u.role === 'rifle' && pos.d === 0) {
+          const f = foes.reduce((a, b2) => (Math.abs(a.x - u.x) < Math.abs(b2.x - u.x) ? a : b2));
+          const dx = f.x - u.x;
+          const dy = f.y - u.y;
+          consider(
+            {
+              uid: u.id,
+              kind: 'guard',
+              dir: 0,
+              dist: 0,
+              facing: dx >= 0 ? 1 : -1,
+              aim: clamp((Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI, -60, 60),
+              power: 0,
+            },
+            6,
+          );
+        }
+        continue;
+      }
+
+      if (['grenade', 'bazooka', 'medic', 'launcher', 'sub'].includes(u.role)) {
+        const def = ROLES[u.role];
+        if (!def.proj) continue;
+        const step = pos.d === 0 ? 5 : 10;
+        const pstep = pos.d === 0 ? 0.075 : 0.125;
+        const amin = u.role === 'sub' ? 20 : u.role === 'launcher' ? 5 : -15;
+        const amax = u.role === 'sub' ? 90 : u.role === 'launcher' ? 80 : 85;
+
+        for (const facing of [-1, 1] as const) {
+          for (let aim = amin; aim <= amax; aim += step) {
+            for (let pw = 0.25; pw <= 1.001; pw += pstep) {
+              if (++sims >= PLAN_SIMS_PER_YIELD) {
+                sims = 0;
+                yield;
+              }
+              const p = makeProj(w, gu, def.proj, facing, aim, pw);
+              let landed = false;
+              for (let k = 0; k < AI_WEIGHTS.simFrames; k++) {
+                const ev = stepProj(w, p, w.wind);
+                if (ev === 'boom') {
+                  landed = true;
+                  break;
+                }
+                if (ev !== null) break;
+              }
+              if (!landed) continue;
+              const score =
+                u.role === 'medic'
+                  ? evalHeal(w, team, p.x, p.y) - 5
+                  : evalBoom(w, team, p.x, p.y, def.boom ?? 'grenade') -
+                    (u.role === 'grenade' ? 3 : 0);
+              consider(
+                { uid: u.id, kind: 'shot', dir: pos.dir, dist: pos.d, facing, aim, power: pw },
+                score - movePenalty,
+              );
+            }
+          }
+        }
+        continue;
+      }
+
+      if (u.role === 'radio' && u.ammo !== 0 && pos.d === 0) {
+        // testa alvos a cada 4 px fora da cobertura da antiaerea inimiga
+        for (let tx = 6; tx < 512 - 6; tx += 4) {
+          if (aaCovering(w, tx, team) >= 0) continue;
+          let y = 0;
+          const probe = { age: 99, owner: -1 };
+          while (y < 224 && !solid(w.terrain, tx, y) && !hitBodies(w, probe, tx, y)) y++;
+          if (y >= waterY(w, tx)) continue;
+          consider(
+            {
+              uid: u.id,
+              kind: 'shot',
+              dir: 0,
+              dist: 0,
+              facing: u.facing,
+              aim: u.aim,
+              power: 0,
+              targetX: tx,
+            },
+            evalBoom(w, team, tx, y, 'missile') * 1.05,
+          );
+        }
+      }
+    }
+  }
+
+  const chosen = best as AiPlan | null;
+  if (chosen === null) return null;
+  if (chosen.score < AI_WEIGHTS.passThreshold && chosen.kind !== 'shot') return null;
+
+  // erro da dificuldade, aplicado DEPOIS da escolha
+  if (chosen.kind === 'shot') {
+    const rng = new Rng(w.rngState.seed);
+    const D = DIFFICULTIES[w.difficulty] ?? DIFFICULTIES[1];
+    if (D) {
+      chosen.aim += rng.range(-D.aim, D.aim);
+      chosen.power = clamp(chosen.power * (1 + rng.range(-D.power, D.power)), 0.15, 1);
+      if (chosen.targetX !== undefined) {
+        chosen.targetX = Math.round(chosen.targetX + rng.range(-D.target, D.target));
+      }
+    }
+    w.rngState = rng.save();
+  }
+  return chosen;
+}
+
+/** Simulacoes de tiro entre dois yields da busca. */
+const PLAN_SIMS_PER_YIELD = 8;
+
+/**
+ * Busca de plano fatiada por quadro.
+ *
+ * `step(budgetMs)` gasta no maximo esse tempo e devolve true quando terminou;
+ * `result()` entao da o plano escolhido (ou null quando nada vale a pena).
+ */
+export class Planner {
+  private readonly gen: Generator<void, AiPlan | null, void>;
+  private finished = false;
+  private out: AiPlan | null = null;
+
+  constructor(w: World, team: TeamId) {
+    this.gen = planSearch(w, team);
+  }
+
+  /** Gasta ate `budgetMs` na busca. Devolve true quando ela acabou. */
+  step(budgetMs: number): boolean {
+    if (this.finished) return true;
+    const until = nowMs() + budgetMs;
+    do {
+      const r = this.gen.next();
+      if (r.done === true) {
+        this.finished = true;
+        this.out = r.value;
+        return true;
+      }
+    } while (nowMs() < until);
+    return false;
+  }
+
+  /** O plano escolhido; só tem valor depois de `step` devolver true. */
+  result(): AiPlan | null {
+    return this.out;
+  }
+
+  /** A busca terminou? */
+  get done(): boolean {
+    return this.finished;
+  }
+}
+
+/** Relogio monotonico, com recuo onde performance nao existe. */
+function nowMs(): number {
+  return typeof performance === 'undefined' ? Date.now() : performance.now();
+}
+
+/**
+ * Busca o plano de uma vez, sem fatiar. Usado nos testes e em ferramentas;
+ * a partida usa `Planner` para nao travar o quadro.
+ */
+export function aiPlan(w: World, team: TeamId): AiPlan | null {
+  const p = new Planner(w, team);
+  while (!p.step(Number.POSITIVE_INFINITY)) {
+    // step com orcamento infinito termina na primeira chamada
+  }
+  return p.result();
+}
+
+/** Posicao livre para montar um lanca-missil perto do engenheiro. */
+export function launcherSpot(w: World, u: Unit): { x: number; y: number } | null {
+  for (const d of [16, 22, 28, 36]) {
+    for (const s of [u.facing, -u.facing] as const) {
+      const x = Math.round(u.x + s * d);
+      if (x < 12 || x > 512 - 12) continue;
+      let y0 = Math.floor(u.y - 26);
+      while (y0 < 224 && !solid(w.terrain, x, y0)) y0++;
+      y0 -= 1;
+      if (y0 >= waterY(w, x) - 2) continue;
+      for (let dy = 0; dy <= 8; dy++) {
+        if (!bodyHits(w, x, y0 - dy, 9, 12)) return { x, y: y0 - dy };
+      }
+    }
+  }
+  return null;
+}
+
+/** Posicao livre na agua para montar um submarino. */
+export function subSpot(w: World, u: Unit): { x: number; y: number } | null {
+  for (let d = 0; d <= 90; d += 2) {
+    for (const s of [u.facing, -u.facing] as const) {
+      const x = Math.round(u.x + s * d);
+      if (x < 10 || x > 512 - 10) continue;
+      const wl = waterY(w, x);
+      if (
+        !solid(w.terrain, x, wl + 3) &&
+        !solid(w.terrain, x - 9, wl + 3) &&
+        !solid(w.terrain, x + 9, wl + 3) &&
+        !solid(w.terrain, x, wl - 2) &&
+        !w.units.some((o) => o.alive && o.role === 'sub' && Math.abs(o.x - x) < 20)
+      ) {
+        return { x, y: wl + 3 };
+      }
+    }
+  }
+  return null;
+}
+
+/** Cobertura da antiaerea, reexportada. */
+export const AA_RANGE = STRUCTURES.aa.range;
+
+/** Direcao de mira reexportada para quem desenha o plano. */
+export { aimDir };

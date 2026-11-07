@@ -1,0 +1,35 @@
+{
+  "name": "soldadinhos",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Soldadinhos: Guerra no Quintal — artilharia por turnos com soldadinhos de plastico",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write \"src/**/*.{ts,json}\" \"tests/**/*.ts\"",
+    "cap:sync": "cap sync"
+  },
+  "dependencies": {
+    "peerjs": "^1.5.4"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/cli": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@playwright/test": "1.64.1",
+    "@types/node": "^22.10.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.4.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.72.1",
+    "vite": "^7.3.7",
+    "vitest": "^4.1.12"
+  }
+}

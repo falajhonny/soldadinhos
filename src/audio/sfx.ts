@@ -1,0 +1,289 @@
+/**
+ * Efeitos sonoros sintetizados com WebAudio. Especificacao secao 12.
+ * Sem arquivos: osciladores e um buffer de ruido branco de 2 s.
+ * O contexto so nasce no primeiro toque do usuario.
+ */
+
+export type SfxName =
+  | 'blip'
+  | 'type'
+  | 'sel'
+  | 'shot'
+  | 'snipe'
+  | 'boom'
+  | 'thrw'
+  | 'launch'
+  | 'bounce'
+  | 'ping'
+  | 'whistle'
+  | 'hurt'
+  | 'splash'
+  | 'flak'
+  | 'radio'
+  | 'heal'
+  | 'pick'
+  | 'thud'
+  | 'plane'
+  | 'boing'
+  | 'alarm'
+  | 'clack'
+  | 'whoosh'
+  | 'flame'
+  | 'pew'
+  | 'vrum'
+  | 'winJingle'
+  | 'loseJingle';
+
+export class Audio {
+  private ctx: AudioContext | null = null;
+  private noiseBuf: AudioBuffer | null = null;
+  /** Saida mestre: compressor que segura os estrondos graves sem estourar. */
+  private out: AudioNode | null = null;
+  /** Som ligado. */
+  sound = true;
+  /** Musica ligada. */
+  music = true;
+  /** Vibracao ligada. */
+  vibration = true;
+
+  /** Cria ou retoma o contexto. Chame no primeiro gesto do usuario. */
+  unlock(): void {
+    try {
+      if (!this.ctx) {
+        const Ctor =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) return;
+        this.ctx = new Ctor();
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -18;
+        comp.knee.value = 12;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.004;
+        comp.release.value = 0.25;
+        const master = this.ctx.createGain();
+        master.gain.value = 1.15;
+        comp.connect(master).connect(this.ctx.destination);
+        this.out = comp;
+      }
+      if (this.ctx.state === 'suspended') void this.ctx.resume();
+    } catch {
+      this.ctx = null;
+    }
+  }
+
+  /** Contexto, para o sequenciador de musica. */
+  context(): AudioContext | null {
+    return this.ctx;
+  }
+
+  /** No de saida comum (efeitos e musica). */
+  output(): AudioNode | null {
+    return this.out ?? this.ctx?.destination ?? null;
+  }
+
+  /** Buffer de ruido branco, criado uma vez. */
+  noiseBuffer(): AudioBuffer | null {
+    if (!this.ctx) return null;
+    if (!this.noiseBuf) {
+      this.noiseBuf = this.ctx.createBuffer(1, this.ctx.sampleRate * 4, this.ctx.sampleRate);
+      const a = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+    }
+    return this.noiseBuf;
+  }
+
+  /** Um oscilador com envelope exponencial e deslize opcional. */
+  tone(
+    freq: number,
+    dur: number,
+    type: OscillatorType = 'square',
+    vol = 0.05,
+    slide = 0,
+    delay = 0,
+    lowpass = 0,
+  ): void {
+    const out = this.output();
+    if (!this.ctx || !this.sound || !out) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slide !== 0) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    if (lowpass > 0) {
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = lowpass;
+      o.connect(f).connect(g).connect(out);
+    } else o.connect(g).connect(out);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  /** Ruido branco filtrado. */
+  noise(dur: number, vol: number, freq = 2000, highpass = false, delay = 0, attack = 0): void {
+    const out = this.output();
+    if (!this.ctx || !this.sound || !out) return;
+    const buf = this.noiseBuffer();
+    if (!buf) return;
+    const t = this.ctx.currentTime + delay;
+    const s = this.ctx.createBufferSource();
+    s.buffer = buf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = highpass ? 'highpass' : 'lowpass';
+    f.frequency.value = freq;
+    const g = this.ctx.createGain();
+    if (attack > 0) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    } else g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f).connect(g).connect(out);
+    // ponto de partida sorteado no buffer: cada estrondo soa diferente
+    s.start(t, Math.random() * Math.max(0, 3.8 - dur));
+    s.stop(t + dur);
+  }
+
+  /** Toca um efeito pelo nome. As receitas sao as da especificacao secao 12. */
+  play(name: SfxName, arg = 0): void {
+    if (!this.ctx || !this.sound) return;
+    switch (name) {
+      case 'type':
+        this.tone(1200, 0.02, 'square', 0.015);
+        break;
+      case 'blip':
+        this.tone(880, 0.05, 'square', 0.04);
+        break;
+      case 'sel':
+        this.tone(660, 0.05, 'square', 0.04);
+        this.tone(990, 0.08, 'square', 0.04, 0, 0.05);
+        break;
+      case 'shot':
+        // estalo + corpo grave + eco curto
+        this.noise(0.05, 0.35, 2800, true);
+        this.noise(0.22, 0.35, 900);
+        this.tone(150, 0.12, 'sine', 0.22, -95);
+        this.noise(0.35, 0.06, 500, false, 0.07);
+        break;
+      case 'snipe':
+        this.noise(0.08, 0.45, 3000, true);
+        this.noise(0.3, 0.4, 1200);
+        this.tone(120, 0.25, 'sine', 0.25, -75);
+        // eco rolando pelo quintal
+        this.noise(0.9, 0.12, 450, false, 0.12, 0.05);
+        break;
+      case 'boom':
+        // estalo, soco sub-grave e estrondo longo que rola
+        this.noise(0.09, 0.3, 1800, true);
+        this.noise(0.9 + arg * 0.03, 0.75, 320 + arg * 6);
+        this.tone(62, 0.9, 'sine', 0.55, -36);
+        this.tone(38, 1.1, 'sine', 0.35, -10);
+        this.noise(1.8, 0.2, 170, false, 0.12, 0.08);
+        break;
+      case 'thrw':
+        this.tone(320, 0.09, 'triangle', 0.07, 260);
+        break;
+      case 'launch':
+        this.noise(0.7, 0.35, 700, false, 0, 0.04);
+        this.tone(90, 0.5, 'sawtooth', 0.06, 160, 0, 500);
+        this.tone(60, 0.3, 'sine', 0.25, -25);
+        break;
+      case 'bounce':
+        this.tone(520, 0.03, 'square', 0.03);
+        break;
+      case 'ping':
+        this.tone(1900, 0.05, 'square', 0.04);
+        this.tone(1400, 0.06, 'square', 0.03, 0, 0.04);
+        break;
+      case 'whistle':
+        this.tone(1250, 1.4, 'sine', 0.05, -950);
+        this.tone(1262, 1.4, 'sine', 0.03, -955);
+        break;
+      case 'hurt':
+        this.tone(210, 0.2, 'sawtooth', 0.07, -120, 0, 900);
+        break;
+      case 'splash':
+        this.noise(0.5, 0.3, 700);
+        this.tone(90, 0.2, 'sine', 0.18, -40);
+        break;
+      case 'flak':
+        this.noise(0.06, 0.22, 3000, true);
+        this.noise(0.25, 0.18, 600);
+        this.tone(110, 0.08, 'sine', 0.12, -50);
+        break;
+      case 'radio':
+        [0, 0.08, 0.16].forEach((d) => this.tone(1200, 0.05, 'square', 0.03, 0, d));
+        break;
+      case 'heal':
+        [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, 0, i * 0.07));
+        break;
+      case 'pick':
+        this.tone(784, 0.06, 'square', 0.04);
+        this.tone(1175, 0.1, 'square', 0.04, 0, 0.06);
+        break;
+      case 'thud':
+        this.noise(0.22, 0.4, 260);
+        this.tone(80, 0.18, 'sine', 0.3, -40);
+        break;
+      case 'plane':
+        // motor grave com batimento de dois cilindros
+        this.tone(52, 0.6, 'sawtooth', 0.05, 6, 0, 260);
+        this.tone(55, 0.6, 'sawtooth', 0.05, 4, 0, 260);
+        break;
+      case 'boing':
+        this.tone(200, 0.15, 'sine', 0.08, 300);
+        break;
+      case 'alarm':
+        // sirene grave subindo e descendo
+        this.tone(330, 0.45, 'sawtooth', 0.04, 260, 0, 1400);
+        this.tone(590, 0.45, 'sawtooth', 0.04, -260, 0.45, 1400);
+        break;
+      case 'clack':
+        this.tone(1600, 0.03, 'square', 0.05);
+        this.noise(0.06, 0.25, 2500);
+        break;
+      case 'whoosh':
+        this.noise(0.25, 0.12, 700);
+        break;
+      case 'flame':
+        // chiado do lanca-chamas, a cada 5 quadros do jato (MVP noise(.12,.12,900))
+        this.noise(0.12, 0.12, 900);
+        break;
+      case 'pew':
+        this.tone(1400, 0.18, 'square', 0.04, -1000);
+        break;
+      case 'vrum':
+        this.tone(55, 0.8, 'sawtooth', 0.08, 25, 0, 300);
+        this.tone(41, 0.8, 'square', 0.04, 18, 0, 200);
+        break;
+      case 'winJingle':
+        // toque de clarim
+        [392, 523, 659, 784, 659, 784].forEach((f, i) => this.tone(f, i === 5 ? 0.7 : 0.18, 'sawtooth', 0.045, 0, [0, 0.18, 0.36, 0.54, 0.8, 0.98][i], 2200));
+        this.tone(98, 1.4, 'sine', 0.2, 0, 0);
+        break;
+      case 'loseJingle':
+        // toque de silencio, lento e grave
+        [392, 392, 523, 392, 523, 659].forEach((f, i) => this.tone(f, 0.55, 'triangle', 0.06, 0, i * 0.42, 1500));
+        this.tone(65, 2.6, 'sine', 0.18, -10, 0);
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Vibracao do aparelho. Android responde; iOS precisa do plugin Haptics. */
+  vibrate(ms: number): void {
+    if (!this.vibration) return;
+    try {
+      if (typeof navigator.vibrate !== 'function') return;
+      const d = Math.min(220, Math.round(ms));
+      // estrondo grande: pancada, respiro e o eco do chao tremendo
+      navigator.vibrate(d >= 90 ? [d, 40, Math.round(d * 0.45), 30, Math.round(d * 0.2)] : d);
+    } catch {
+      // sem vibracao, segue o jogo
+    }
+  }
+}

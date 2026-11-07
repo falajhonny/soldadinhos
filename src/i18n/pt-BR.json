@@ -1,0 +1,129 @@
+{
+  "jogo": {
+    "titulo": "PLASTIC SOLDIERS",
+    "subtitulo": "BACKYARD WAR",
+    "marca": "PLASTIC SOLDIERS ADVANCE"
+  },
+  "menu": {
+    "campanha": "CAMPANHA",
+    "campanhaDesc": "Operacao Quintal — 5 atos, um boss por ato",
+    "batalha": "BATALHA RAPIDA vs CPU",
+    "batalhaDesc": "Escolha mapa, clima, modo e dificuldade",
+    "dois": "2 JOGADORES (mesmo aparelho)",
+    "doisDesc": "Verde e Caqui alternam no mesmo celular",
+    "online": "ONLINE (em breve)",
+    "voltar": "VOLTAR",
+    "comecar": "COMECAR",
+    "esquadrao": "ESCOLHA SEU ESQUADRAO",
+    "esquadraoDica": "Toque em 4 funcoes. Cada soldado tem UMA funcao.",
+    "doutrinaSua": "SUA DOUTRINA",
+    "doutrinaInimiga": "DOUTRINA CAQUI",
+    "nenhumaDoutrina": "nenhuma doutrina",
+    "mapa": "MAPA",
+    "modo": "MODO",
+    "clima": "CLIMA",
+    "dificuldade": "DIFICULDADE",
+    "aleatorio": "Aleatorio"
+  },
+  "modos": {
+    "mata": "Mata-mata",
+    "mataDesc": "eliminar todos os inimigos",
+    "vip": "Proteja o General",
+    "vipDesc": "derrubar o General inimigo",
+    "rei": "Rei da Lata",
+    "reiDesc": "4 pontos ocupando a lata",
+    "bandeira": "Bandeira",
+    "bandeiraDesc": "encostar na bandeira inimiga"
+  },
+  "clima": {
+    "sol": "Sol",
+    "chuva": "Chuva",
+    "vendaval": "Vendaval",
+    "noite": "Noite"
+  },
+  "hud": {
+    "vento": "VENTO",
+    "combustivel": "COMBUSTIVEL",
+    "mochila": "MOCHILA",
+    "especial": "ESPECIAL",
+    "atirar": "ATIRAR",
+    "pular": "PULAR",
+    "turno": "TURNO",
+    "fuga": "FUGA!"
+  },
+  "pausa": {
+    "titulo": "PAUSA",
+    "continuar": "CONTINUAR",
+    "passar": "PASSAR A VEZ",
+    "som": "SOM",
+    "musica": "MUSICA",
+    "sair": "SAIR DA PARTIDA",
+    "ligado": "LIGADO",
+    "desligado": "DESLIGADO"
+  },
+  "briefing": [
+    "Soldado! O exército Cáqui tomou o outro lado do quintal. Cada boneco tem UMA função: combine-as.",
+    "O bunker deles é de AÇO: só granada ou míssil rompem. O míssil é abatido enquanto a ANTIAÉREA estiver de pé.",
+    "Cada soldado começa numa trincheira ou bunker: espalhados, um tiro não pega todo mundo. No topo do morro tem uma LATA (esconderijo) e, ENTERRADO embaixo dela, um TANQUE: cave ou exploda a terra p/ liberar!",
+    "R = especial: o Fuzileiro fica de VIGIA, o Rádio MARCA alvos. Caixas de paraquedas trazem curativo, munição dourada e reforços (L)... ou armadilhas!",
+    "Acertar o mesmo inimigo com funções diferentes rende COMBO. E se demorar demais... alguém liga a mangueira. Boa sorte!"
+  ],
+  "briefing2": [
+    "Batalha a dois no mesmo aparelho. VERDE começa, depois passem o console.",
+    "Aço só cai com granada ou míssil. Esconderijo no topo do morro e um tanque enterrado embaixo dele. Bom jogo!"
+  ],
+  "anuncios": {
+    "suaVez": "SUA VEZ!",
+    "vezCaqui": "VEZ DO CAQUI",
+    "baixa": "BAIXA!",
+    "poca": "CAIU NA POCA!",
+    "barricada": "BARRICADA ROMPIDA!",
+    "missilInterceptado": "MISSIL INTERCEPTADO!",
+    "antiaereaTravou": "ANTIAEREA TRAVOU O ALVO!",
+    "combo": "COMBO!",
+    "estragoDuplo": "ESTRAGO DUPLO!",
+    "estragoTriplo": "ESTRAGO TRIPLO!",
+    "tiroCerteiro": "TIRO CERTEIRO!",
+    "fogoAmigo": "FOGO AMIGO!",
+    "vigiaFogo": "VIGIA: FOGO!",
+    "alvoMarcado": "ALVO MARCADO!",
+    "superEfetivo": "E SUPER EFETIVO!",
+    "poucoEfetivo": "NAO E MUITO EFETIVO...",
+    "derretendo": "DERRETENDO!",
+    "esmagado": "ESMAGADO!",
+    "tanqueDesenterrado": "TANQUE DESENTERRADO!",
+    "escondido": "ESCONDIDO NA LATA!",
+    "lataTombou": "A LATA TOMBOU!",
+    "morteSubita": "MORTE SUBITA: LIGARAM A MANGUEIRA!",
+    "rajada": "RAJADA DE VENTO!",
+    "pontoFraco": "PONTO FRACO!",
+    "placaArrancada": "PLACA ARRANCADA! CHAVE EXPOSTA!"
+  },
+  "crianca": [
+    "HORA DA GUERRA!",
+    "PEW! PEW!",
+    "VOCE FICA AQUI!",
+    "OS CAQUI SAO OS VILOES",
+    "RATATATA!",
+    "TUM... TUM... TUM...",
+    "VRUUUUM! O TANQUE GIGANTE!",
+    "JA! GUERRA!",
+    "HORA DA ENCHENTE!!",
+    "O VERDE VENCEU!!!"
+  ],
+  "resultado": {
+    "vitoria": "VITORIA!",
+    "derrota": "DERROTA",
+    "empate": "EMPATE",
+    "xp": "XP GANHO",
+    "promocao": "PROMOCAO!",
+    "ferido": "FERIDO — DESCANSA 1 MISSAO",
+    "continuar": "CONTINUAR"
+  },
+  "patentes": {
+    "soldado": "Sd.",
+    "cabo": "Cb.",
+    "sargento": "Sgt.",
+    "tenente": "Ten."
+  }
+}

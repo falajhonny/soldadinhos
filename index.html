@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2a2462" />
+    <meta
+      name="description"
+      content="Plastic Soldiers: Backyard War — artilharia por turnos com soldadinhos de plastico, em pixel art de Game Boy Advance."
+    />
+    <title>Plastic Soldiers: Backyard War</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #2a2462;
+        color: #303030;
+        font-family: 'Press Start 2P', ui-monospace, monospace;
+        overflow: hidden;
+        user-select: none;
+        -webkit-user-select: none;
+        touch-action: none;
+      }
+
+      /* ---------- carcaca do console ---------- */
+      #app {
+        position: relative;
+        max-width: 900px;
+        height: 100%;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        background: linear-gradient(#4a42a0, #3a3388 60%, #2f2a75);
+      }
+      #screenwrap {
+        padding: 8px 8px 6px;
+        background: linear-gradient(#57509f, #4a43a0);
+      }
+      #bezel {
+        background: #2b2b3a;
+        border-radius: 8px 8px 22px 8px;
+        padding: 6px;
+        box-shadow:
+          inset 0 2px 0 #1a1a24,
+          0 2px 0 #6a63b8;
+      }
+      #stage {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        max-height: 56vh;
+        margin: 0 auto;
+        background: #000;
+        overflow: hidden;
+        border-radius: 2px;
+      }
+      #stage canvas {
+        display: block;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
+      /* no celular a tela tem proporcao fixa, entao o canvas preenche a moldura */
+      [data-layout='gba'] #stage canvas {
+        width: 100% !important;
+        height: 100% !important;
+      }
+      #brand {
+        font-size: 7px;
+        color: #cfc8ff;
+        text-align: center;
+        margin-top: 5px;
+        letter-spacing: 1px;
+        font-style: italic;
+      }
+      #brand b {
+        color: #fff;
+      }
+
+      /* ---------- HUD sobre a tela ---------- */
+      #hud {
+        position: absolute;
+        inset: 0 0 auto 0;
+        display: flex;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 5px;
+        pointer-events: none;
+        flex-wrap: wrap;
+        max-width: 72%;
+      }
+      .tag {
+        font-size: 8px;
+        padding: 5px 6px;
+        border-radius: 4px;
+        border: 2px solid #000;
+        color: #fff;
+        text-shadow: 1px 1px 0 #000;
+      }
+      .tag.green {
+        background: #3f8f37;
+      }
+      .tag.tan {
+        background: #a8854a;
+      }
+      #timer {
+        font-size: 11px;
+        background: #f8f8f8;
+        color: #303030;
+        border: 2px solid #384850;
+        border-radius: 4px;
+        padding: 4px 5px;
+        min-width: 32px;
+        text-align: center;
+      }
+      #timer.low {
+        color: #d02020;
+      }
+      #wind {
+        font-size: 6px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        padding: 4px 5px;
+        border-radius: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        align-items: center;
+      }
+      .wm {
+        position: relative;
+        width: 56px;
+        height: 6px;
+        background: #203040;
+        border: 1px solid #000;
+      }
+      .wm::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: -1px;
+        bottom: -1px;
+        width: 1px;
+        background: #fff;
+      }
+      .wm i {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: repeating-linear-gradient(90deg, #8fd8ff 0 3px, #3a90d0 3px 6px);
+        background-size: 12px 100%;
+      }
+      #windL {
+        right: 50%;
+      }
+      #windR {
+        left: 50%;
+      }
+      #modeTag {
+        font-size: 6px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #fff;
+        padding: 5px;
+        border-radius: 4px;
+      }
+      #banner {
+        position: absolute;
+        left: 50%;
+        top: 38%;
+        transform: translate(-50%, -50%) scale(0);
+        font-size: 13px;
+        color: #ffe14a;
+        text-shadow:
+          2px 2px 0 #000,
+          -2px 2px 0 #000,
+          2px -2px 0 #000,
+          -2px -2px 0 #000,
+          0 4px 0 #8a2a00;
+        white-space: nowrap;
+        pointer-events: none;
+        text-align: center;
+        z-index: 20;
+      }
+      #banner.show {
+        animation: pop 1.3s ease-out forwards;
+      }
+      @keyframes pop {
+        0% {
+          transform: translate(-50%, -50%) scale(0) rotate(-8deg);
+        }
+        15% {
+          transform: translate(-50%, -50%) scale(1.2) rotate(3deg);
+        }
+        25% {
+          transform: translate(-50%, -50%) scale(1) rotate(0);
+        }
+        80% {
+          opacity: 1;
+          transform: translate(-50%, -60%) scale(1);
+        }
+        100% {
+          opacity: 0;
+          transform: translate(-50%, -80%) scale(0.9);
+        }
+      }
+
+      /* ---------- caixa FireRed ---------- */
+      .frbox {
+        background: #f8f8f8;
+        border: 3px solid #384850;
+        border-radius: 7px;
+        box-shadow:
+          inset 0 0 0 3px #f8f8f8,
+          inset 0 0 0 5px #6890a8;
+        color: #383838;
+      }
+
+      /* pausa dentro do palco (MVP) */
+      #pause {
+        position: absolute;
+        right: 6px;
+        top: 6px;
+        z-index: 25;
+        padding: 10px 12px;
+        font-size: 9px;
+        display: none;
+        min-width: 150px;
+        max-height: calc(100% - 12px);
+        overflow-y: auto;
+      }
+      #pause div {
+        padding: 7px 4px 7px 16px;
+        position: relative;
+        cursor: pointer;
+      }
+      #pause div.cur::before {
+        content: '▶';
+        position: absolute;
+        left: 0;
+        color: #d03030;
+      }
+
+      /* ---------- painel de cartoes ---------- */
+      #panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 6px;
+        padding: 4px 8px 8px;
+        min-height: 0;
+      }
+      #panel > div:first-child {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #pad {
+        flex: none;
+      }
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+        /* muitos soldados: rola em vez de empurrar os botoes */
+        max-height: 96px;
+        overflow-y: auto;
+        flex: 0 1 auto;
+        min-height: 40px;
+        scrollbar-width: thin;
+        scrollbar-color: #6890a8 transparent;
+      }
+      #cards::-webkit-scrollbar { width: 5px; }
+      #cards::-webkit-scrollbar-thumb { background: #6890a8; border-radius: 3px; }
+      .card {
+        position: relative;
+        padding: 5px 4px;
+        font-size: 6px;
+        cursor: pointer;
+        background: #f8f8e0;
+        border: 2px solid #303848;
+        border-radius: 5px 2px 5px 2px;
+        box-shadow: inset 0 0 0 2px #d8d8b8;
+      }
+      .card.tanc {
+        background: #f8f0e0;
+      }
+      .card.sel {
+        background: #fff8a8;
+        box-shadow: inset 0 0 0 2px #e8c838;
+      }
+      .card.sel::after {
+        content: '▼';
+        position: absolute;
+        top: -9px;
+        left: 50%;
+        transform: translateX(-50%);
+        color: #ff5040;
+        font-size: 8px;
+        animation: blink 0.6s steps(2) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      .card.dead {
+        opacity: 0.4;
+        filter: grayscale(1);
+      }
+      .card .nm {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .hpb {
+        height: 5px;
+        background: #505050;
+        border-radius: 3px;
+        padding: 1px;
+      }
+      .hpb i {
+        display: block;
+        height: 100%;
+        border-radius: 2px;
+        background: #58d080;
+        transition: width 0.4s;
+      }
+      .hpb i.y {
+        background: #f8c030;
+      }
+      .hpb i.r {
+        background: #f05040;
+      }
+      .card .wp {
+        margin-top: 4px;
+        color: #505050;
+        font-size: 5px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      #fuel {
+        height: 4px;
+        background: #202840;
+        border-radius: 2px;
+        margin-top: 5px;
+        overflow: hidden;
+      }
+      #fuelFill {
+        display: block;
+        height: 100%;
+        width: 100%;
+        background: linear-gradient(#8fd8ff, #3a90d0);
+        transition: width 0.15s;
+      }
+      #info {
+        font-size: 7px;
+        color: #e6e2ff;
+        line-height: 1.6;
+        min-height: 22px;
+        margin-top: 6px;
+      }
+      #docline {
+        font-size: 6px;
+        color: #cfc8ff;
+        line-height: 1.8;
+        margin-top: 4px;
+      }
+      .good {
+        color: #9f9;
+      }
+      .bad {
+        color: #ff9a8a;
+      }
+      .muted {
+        opacity: 0.6;
+      }
+
+      /* ---------- controles GBA ---------- */
+      #pad {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: none;
+        height: 196px;
+        padding: 22px 6px 0;
+      }
+      .sh {
+        position: absolute;
+        top: 0;
+        width: 96px;
+        height: 26px;
+        border: none;
+        background: #24242c;
+        color: #cfc8ff;
+        font-family: inherit;
+        font-size: 8px;
+        box-shadow: 0 3px 0 #0f0f14;
+        touch-action: none;
+        cursor: pointer;
+        padding: 0;
+      }
+      .sh small {
+        font-size: 5px;
+        opacity: 0.75;
+        display: block;
+        margin-top: 3px;
+      }
+      .sh.l {
+        left: 0;
+        border-radius: 14px 4px 4px 4px;
+      }
+      .sh.r {
+        right: 0;
+        border-radius: 4px 14px 4px 4px;
+      }
+      .sh.on {
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #0f0f14;
+        background: #3a3a48;
+      }
+      #dpad {
+        position: relative;
+        width: 132px;
+        height: 132px;
+        flex: none;
+      }
+      #dpad::before {
+        content: '';
+        position: absolute;
+        inset: -8px;
+        border-radius: 50%;
+        background: #3a3390;
+        box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35);
+      }
+      .d {
+        position: absolute;
+        width: 44px;
+        height: 44px;
+        background: #24242c;
+        border: none;
+        padding: 0;
+        touch-action: none;
+        cursor: pointer;
+        color: #55556a;
+        font-size: 10px;
+        font-family: inherit;
+        box-shadow: 0 3px 0 #0f0f14;
+      }
+      .d.up {
+        left: 44px;
+        top: 0;
+        border-radius: 6px 6px 0 0;
+      }
+      .d.down {
+        left: 44px;
+        top: 88px;
+        border-radius: 0 0 6px 6px;
+      }
+      .d.left {
+        left: 0;
+        top: 44px;
+        border-radius: 6px 0 0 6px;
+      }
+      .d.right {
+        left: 88px;
+        top: 44px;
+        border-radius: 0 6px 6px 0;
+      }
+      .d.mid {
+        left: 44px;
+        top: 44px;
+        pointer-events: none;
+      }
+      .d.mid::after {
+        content: '';
+        position: absolute;
+        inset: 13px;
+        border-radius: 50%;
+        background: #1b1b22;
+        box-shadow: inset 0 2px 3px #000;
+      }
+      .d.on {
+        background: #3a3a48;
+        transform: translateY(2px);
+        box-shadow: 0 1px 0 #0f0f14;
+      }
+      #ss {
+        position: absolute;
+        left: 50%;
+        bottom: 4px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 16px;
+      }
+      .pill {
+        font-family: inherit;
+        font-size: 6px;
+        color: #cfc8ff;
+        background: none;
+        border: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        padding: 0;
+      }
+      .pill::before {
+        content: '';
+        width: 34px;
+        height: 10px;
+        border-radius: 6px;
+        background: #24242c;
+        box-shadow: 0 2px 0 #0f0f14;
+        transform: rotate(-22deg);
+      }
+      .pill.on::before {
+        background: #3a3a48;
+      }
+      #ab {
+        position: relative;
+        width: 150px;
+        height: 120px;
+        flex: none;
+      }
+      #ab::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 28px;
+        width: 142px;
+        height: 62px;
+        border-radius: 32px;
+        background: #3a3390;
+        transform: rotate(-24deg);
+        box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.35);
+      }
+      .ab {
+        position: absolute;
+        width: 58px;
+        height: 58px;
+        border-radius: 50%;
+        border: none;
+        background: radial-gradient(circle at 35% 30%, #8a85d8, #5d57b8 60%, #4a44a0);
+        color: #fff;
+        font-family: inherit;
+        font-size: 13px;
+        text-shadow: 0 2px 0 #2a2470;
+        box-shadow:
+          0 4px 0 #1f1a5c,
+          0 5px 6px rgba(0, 0, 0, 0.4);
+        touch-action: none;
+        cursor: pointer;
+        padding: 0;
+      }
+      .ab.a {
+        right: 6px;
+        top: 10px;
+      }
+      .ab.b {
+        left: 8px;
+        top: 52px;
+      }
+      .ab.on {
+        transform: translateY(3px);
+        box-shadow: 0 1px 0 #1f1a5c;
+      }
+      .ab small {
+        position: absolute;
+        bottom: -14px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 5px;
+        color: #cfc8ff;
+        text-shadow: none;
+        white-space: nowrap;
+      }
+      .ab.charging {
+        background: radial-gradient(circle at 35% 30%, #ffb090, #e04030 60%, #a02010);
+      }
+
+      /* ---------- overlay de menus ---------- */
+      #overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(10, 10, 30, 0.6);
+        overflow: auto;
+        padding: 10px 0;
+      }
+      #overlay.hide {
+        display: none;
+      }
+      .menu {
+        width: min(94%, 480px);
+        padding: 16px;
+        text-align: center;
+        margin: auto;
+      }
+      .title {
+        font-size: 19px;
+        line-height: 1.35;
+        color: #3f8f37;
+        text-shadow:
+          2px 2px 0 #183818,
+          4px 4px 0 #9bd36b;
+        margin: 4px 0 6px;
+      }
+      .title small {
+        font-size: 10px;
+      }
+      .small-title {
+        font-size: 12px;
+      }
+      .sub {
+        font-size: 8px;
+        color: #806030;
+        margin-bottom: 14px;
+        line-height: 1.6;
+      }
+      .mbtn {
+        display: block;
+        width: 100%;
+        margin: 7px 0;
+        padding: 11px 8px;
+        font-family: inherit;
+        font-size: 9px;
+        background: #f8f8f8;
+        border: 3px solid #384850;
+        border-radius: 6px;
+        cursor: pointer;
+        text-align: left;
+        color: #303030;
+        line-height: 1.5;
+      }
+      .mbtn.tiny {
+        font-size: 8px;
+        padding: 8px;
+      }
+      .mbtn::before {
+        content: '▶ ';
+        color: transparent;
+      }
+      .mbtn:hover::before,
+      .mbtn:focus::before {
+        color: #d03030;
+      }
+      .mbtn:disabled {
+        color: #a0a0a0;
+        cursor: not-allowed;
+      }
+      .mbtn small {
+        display: block;
+        font-size: 6px;
+        color: #808080;
+        margin-top: 4px;
+        padding-left: 16px;
+      }
+      .small {
+        font-size: 7px;
+        color: #707070;
+        line-height: 1.7;
+        margin-top: 10px;
+      }
+      .rgrid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        text-align: left;
+        margin: 8px 0;
+      }
+      .rc {
+        border: 3px solid #384850;
+        border-radius: 6px;
+        padding: 7px;
+        font-size: 7px;
+        line-height: 1.5;
+        cursor: pointer;
+        background: #fff;
+        position: relative;
+      }
+      .rc b {
+        font-size: 8px;
+        display: block;
+        margin-bottom: 3px;
+      }
+      .rc .muted {
+        font-size: 6px;
+      }
+      .rc.on {
+        background: #fff8a8;
+        border-color: #c8a020;
+      }
+      .rc.on::after {
+        content: attr(data-n);
+        position: absolute;
+        right: 6px;
+        top: 5px;
+        background: #d03030;
+        color: #fff;
+        border-radius: 50%;
+        width: 14px;
+        height: 14px;
+        text-align: center;
+        line-height: 14px;
+        font-size: 7px;
+      }
+      .rc.lock {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .act {
+        font-size: 7px;
+        color: #504030;
+        margin: 8px 0 4px;
+        text-align: left;
+        line-height: 1.8;
+      }
+      .dialog-box {
+        font-size: 9px;
+        line-height: 1.8;
+        text-align: left;
+        padding: 10px 4px;
+        min-height: 70px;
+        position: relative;
+      }
+      .dialog-box .who {
+        color: #2c7a2c;
+      }
+      .dialog-box .arrow {
+        position: absolute;
+        right: 6px;
+        bottom: 2px;
+        color: #d03030;
+        animation: blink 0.6s steps(2) infinite;
+      }
+      .xprow {
+        display: flex;
+        justify-content: space-between;
+        font-size: 7px;
+        padding: 5px 2px;
+        border-bottom: 1px solid #dcdcdc;
+      }
+
+      /* paisagem num celular deitado: tela maior e controles mais baixos */
+      [data-layout='gba'] #stage {
+        max-height: 56vh;
+      }
+      @media (min-aspect-ratio: 1/1) {
+        [data-layout='gba'] #stage {
+          max-height: 62vh;
+        }
+        [data-layout='gba'] #pad {
+          height: 170px;
+        }
+      }
+
+      /* ======================================================================
+         DESKTOP: sem carcaca de console. A tela do jogo ocupa a janela toda,
+         a HUD fica por cima do canvas e o teclado e o controle principal.
+         ====================================================================== */
+      [data-layout='desktop'] body {
+        background: #0b0a1a;
+      }
+      [data-layout='desktop'] #app {
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        background: #0b0a1a;
+        display: block;
+        position: relative;
+      }
+      [data-layout='desktop'] #screenwrap {
+        padding: 0;
+        background: none;
+        position: absolute;
+        inset: 0;
+      }
+      [data-layout='desktop'] #bezel {
+        padding: 0;
+        border-radius: 0;
+        background: none;
+        box-shadow: none;
+        height: 100%;
+      }
+      [data-layout='desktop'] #stage {
+        aspect-ratio: auto !important;
+        width: 100%;
+        height: 100%;
+        max-height: none;
+        border-radius: 0;
+        background: #0b0a1a;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      /* no desktop o Phaser dimensiona o canvas (Scale.FIT com arredondamento) */
+      [data-layout='desktop'] #brand,
+      [data-layout='desktop'] #pad {
+        display: none;
+      }
+
+      /* painel vira uma faixa flutuante sobre o canvas */
+      [data-layout='desktop'] #panel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 18;
+        padding: 0 12px 8px;
+        pointer-events: none;
+        display: block;
+        /* faixa curta e translucida: o chao continua visivel sob os cartoes */
+        background: linear-gradient(transparent, rgba(8, 8, 24, 0.72) 70%);
+      }
+      [data-layout='desktop'] #cards {
+        pointer-events: auto;
+        max-height: 110px;
+        max-width: 760px;
+        margin: 0 auto;
+        gap: 6px;
+      }
+      [data-layout='desktop'] .card {
+        font-size: 8px;
+        padding: 7px 6px;
+        background: rgba(248, 248, 224, 0.95);
+      }
+      [data-layout='desktop'] .card .nm {
+        font-size: 8px;
+      }
+      [data-layout='desktop'] .card .wp {
+        font-size: 7px;
+      }
+      [data-layout='desktop'] #fuel {
+        max-width: 760px;
+        margin: 6px auto 0;
+      }
+      [data-layout='desktop'] #info,
+      [data-layout='desktop'] #docline {
+        max-width: 760px;
+        margin-left: auto;
+        margin-right: auto;
+        text-align: center;
+        font-size: 8px;
+      }
+      [data-layout='desktop'] #docline {
+        font-size: 7px;
+      }
+
+      /* HUD maior, porque a tela toda e o jogo */
+      [data-layout='desktop'] #hud {
+        max-width: 60%;
+        padding: 10px;
+        gap: 6px;
+      }
+      [data-layout='desktop'] .tag,
+      [data-layout='desktop'] #timer {
+        font-size: 11px;
+        padding: 6px 8px;
+      }
+      [data-layout='desktop'] #modeTag {
+        font-size: 8px;
+      }
+      [data-layout='desktop'] #banner {
+        font-size: 22px;
+        top: 32%;
+      }
+
+      /* legenda do teclado, so no desktop */
+      #keys {
+        display: none;
+      }
+      [data-layout='desktop'] #keys {
+        display: block;
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        z-index: 19;
+        font-size: 7px;
+        line-height: 1.9;
+        color: #bdb6e8;
+        background: rgba(8, 8, 24, 0.7);
+        border: 1px solid #3a3480;
+        border-radius: 5px;
+        padding: 7px 9px;
+        pointer-events: none;
+        text-align: right;
+      }
+      #keys b {
+        color: #fff;
+      }
+      #keys.hide {
+        opacity: 0;
+        transition: opacity 0.4s;
+      }
+
+      /* botao para trocar de layout na mao */
+      #layoutBtn {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        z-index: 26;
+        font-family: inherit;
+        font-size: 7px;
+        color: #cfc8ff;
+        background: rgba(8, 8, 24, 0.7);
+        border: 1px solid #3a3480;
+        border-radius: 5px;
+        padding: 6px 8px;
+        cursor: pointer;
+      }
+      [data-layout='gba'] #layoutBtn {
+        display: none;
+      }
+      #layoutBtn:hover {
+        color: #fff;
+        border-color: #6a63b8;
+      }
+
+      /* no desktop o minimapa do canvas ja basta: a HUD nao briga com ele */
+      [data-layout='desktop'] #wind {
+        font-size: 7px;
+      }
+
+      /* canvas do renderizador do MVP: 240 de largura, sempre inteiro na tela */
+      [data-layout='desktop'] #stage canvas {
+        height: 100% !important;
+        width: auto !important;
+        max-width: 100%;
+        aspect-ratio: 240 / 160;
+        object-fit: contain;
+      }
+      /* MVP: briefing no palco, balao da crianca e o aviso de pular */
+      #dialog{position:absolute;left:4px;right:4px;bottom:4px;padding:12px 14px 14px;font-size:9px;line-height:1.75;min-height:68px;display:none;z-index:20;cursor:pointer}
+      #dialog .who{color:#2c7a2c}
+      #dialog .arrow{position:absolute;right:12px;bottom:8px;color:#d03030;animation:blink .6s steps(2) infinite}
+      #kid{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#fff;border:3px solid #202020;border-radius:12px;padding:7px 10px;font-size:9px;color:#202020;white-space:nowrap;display:none;z-index:15;pointer-events:none;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+      #kid::after{content:'';position:absolute;left:50%;bottom:-11px;border:7px solid transparent;border-top-color:#202020;transform:translateX(-50%)}
+      #kid.pop{animation:kpop .25s ease-out}@keyframes kpop{0%{transform:translateX(-50%) scale(.3)}70%{transform:translateX(-50%) scale(1.15)}100%{transform:translateX(-50%) scale(1)}}
+      #items{font-size:7px;background:rgba(0,0,0,.55);color:#ffe060;padding:5px;border-radius:4px;display:none}
+      #modeTag{font-size:7px !important;background:rgba(0,0,0,.55) !important;color:#fff !important;padding:5px !important;border-radius:4px !important;display:none}
+      #fuel{display:none !important}
+      .sh.dim{opacity:.45}
+      #skip{position:absolute;right:6px;bottom:6px;font-size:7px;color:#fff;background:rgba(0,0,0,.55);padding:5px 7px;border-radius:4px;display:none;pointer-events:none;z-index:15}
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div id="screenwrap">
+        <div id="bezel">
+          <div id="stage">
+            <div id="hud">
+              <div id="turnTag" class="tag green">VERDE</div>
+              <div id="timer">45</div>
+              <div id="wind">
+                <span>VENTO</span>
+                <div class="wm"><i id="windL"></i><i id="windR"></i></div>
+              </div>
+              <div id="items"></div>
+              <div id="modeTag"></div>
+            </div>
+            <div id="banner"></div>
+            <div id="dialog" class="frbox"><span id="dtext"></span><span class="arrow">▼</span></div>
+            <div id="kid"></div>
+            <div id="skip">TOQUE P/ PULAR ▶▶</div>
+            <div id="pause" class="frbox"></div>
+          </div>
+        </div>
+        <div id="brand"><b>PLASTIC SOLDIERS</b> ADVANCE</div>
+      </div>
+
+      <div id="panel">
+        <div>
+          <div id="cards"></div>
+          <div id="fuel"><i id="fuelFill"></i></div>
+          <div id="info"></div>
+          <div id="docline"></div>
+        </div>
+
+        <div id="pad">
+          <button class="sh l" data-btn="l" type="button">L<small>MOCHILA</small></button>
+          <button class="sh r" data-btn="r" type="button">R<small>ESPECIAL</small></button>
+          <div id="dpad">
+            <button class="d up" data-btn="up" type="button" aria-label="cima">▲</button>
+            <button class="d left" data-btn="left" type="button" aria-label="esquerda">◀</button>
+            <div class="d mid"></div>
+            <button class="d right" data-btn="right" type="button" aria-label="direita">▶</button>
+            <button class="d down" data-btn="down" type="button" aria-label="baixo">▼</button>
+          </div>
+          <div id="ss">
+            <button class="pill" data-btn="select" type="button">SELECT</button>
+            <button class="pill" data-btn="start" type="button">START</button>
+          </div>
+          <div id="ab">
+            <button class="ab b" data-btn="b" type="button">B<small>PULAR</small></button>
+            <button class="ab a" id="aBtn" data-btn="a" type="button">A<small>ATIRAR</small></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="keys">
+        <b>setas / WASD</b> andar e mirar<br />
+        <b>X</b> ou <b>espaço</b> atirar (segure p/ força) · <b>Z</b> pular<br />
+        <b>Q</b> mochila · <b>E</b> especial · <b>Tab</b> trocar soldado<br />
+        <b>1-8</b> escolher soldado · <b>Esc</b> pausa
+      </div>
+      <button id="layoutBtn" type="button">MODO CELULAR</button>
+      <div id="overlay"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

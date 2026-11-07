@@ -1,0 +1,19 @@
+# Deploy no Netlify: o site e estatico; o online usa conexao direta (WebRTC).
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # Vite 7 pede Node 20.19+ ou 22.12+
+  NODE_VERSION = "22"
+
+# a folha dos soldadinhos e os icones quase nunca mudam
+[[headers]]
+  for = "/intro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
