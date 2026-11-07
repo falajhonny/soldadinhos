@@ -275,3 +275,43 @@ describe('CPU e veiculos', () => {
     expect(ahead).toBeGreaterThan(even);
   });
 });
+
+describe('troca de vez sem atraso', () => {
+  it('tanque encaixado numa cratera estreita fica parado (nao sobe e desce para sempre)', () => {
+    const w = flatWorld();
+    // cratera estreita: cabem as rodas (±9 px), mas o casco (±11 px) encosta
+    // nas paredes antes das rodas tocarem o fundo
+    for (let y = GROUND - 2; y < GROUND + 30; y++) for (let x = 190; x <= 210; x++) w.terrain[y * WORLD_W + x] = 0;
+    w.tanks = [{ ...sub(200, GROUND - 20, -1, 'ok'), kind: 'tank', ammo: -1, hp: 150, max: 150 }];
+    const t = w.tanks[0];
+    if (!t) throw new Error('sem tanque');
+    t.grounded = false;
+    run(w, 120);
+    let moving = 0;
+    for (let i = 0; i < 60; i++) {
+      run(w, 1);
+      if (!t.grounded) moving++;
+    }
+    expect(moving).toBe(0);
+  });
+
+  it('parado depois do tiro, o tempo de fuga acaba em menos de 1 s', () => {
+    const w = flatWorld();
+    w.phase = 'aim';
+    run(w, 1, { firePressed: true, fire: true });
+    run(w, 30, { fire: true });
+    run(w, 1, { fireReleased: true });
+    expect(w.retreat).toBeGreaterThan(0);
+    run(w, 50);
+    expect(w.retreat).toBe(0);
+  });
+
+  it('andando no tempo de fuga, a fuga continua', () => {
+    const w = flatWorld();
+    run(w, 1, { firePressed: true, fire: true });
+    run(w, 30, { fire: true });
+    run(w, 1, { fireReleased: true });
+    run(w, 50, { right: true });
+    expect(w.retreat).toBeGreaterThan(0);
+  });
+});

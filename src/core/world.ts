@@ -291,7 +291,7 @@ function stepTanks(w: World): void {
       continue;
     }
 
-    const g = tankGround(w, t.x, t.y);
+    const g = tankRests(w, t.x, t.y);
     if (g && t.vy >= 0) {
       t.grounded = true;
       t.vy = 0;
@@ -310,7 +310,7 @@ function stepTanks(w: World): void {
       const steps = Math.max(1, Math.ceil(Math.abs(t.vy)));
       for (let k = 0; k < steps; k++) {
         const ny = t.y + t.vy / steps;
-        if (t.vy > 0 && tankGround(w, t.x, ny)) {
+        if (t.vy > 0 && tankRests(w, t.x, ny)) {
           t.y = Math.floor(ny);
           let kk = 0;
           while (tankBodyHits(w, t.x, t.y) && kk++ < 6) t.y--;
@@ -347,6 +347,15 @@ function tankBodyHits(w: World, x: number, y: number): boolean {
     for (const oy of [-13, -7, -1]) if (solid(w.terrain, x + ox, y + oy)) return true;
   }
   return false;
+}
+
+/**
+ * O tanque esta apoiado: no chao embaixo dele ou, numa cratera estreita, pelo
+ * casco encostado nas paredes (antes ficava subindo e caindo 1 px para sempre
+ * e a vez so passava no limite de 25 s).
+ */
+function tankRests(w: World, x: number, y: number): boolean {
+  return tankGround(w, x, y) || tankBodyHits(w, x, Math.floor(y) + 1);
 }
 
 function tankGround(w: World, x: number, y: number): boolean {
@@ -1306,6 +1315,7 @@ export function fire(w: World): void {
   w.fireT = 0;
   w.settle = 0;
   w.retreat = !isCpu(w, u.team) && !ROLES[u.role].vehicle && u.inTank < 0 ? RETREAT_FRAMES : 0;
+  w.retreatIdle = 0;
 
   const rng = new Rng(w.rngState.seed);
   const jit = w.shakenAim ? rng.range(-SHAKEN_JITTER, SHAKEN_JITTER) : 0;
@@ -1498,15 +1508,22 @@ export function build(w: World, u: Unit): boolean {
   return true;
 }
 
+/** Parado este tempo no tempo de fuga, a fuga acaba. */
+const RETREAT_IDLE_FRAMES = 45;
+
 /* -------------------------------------------------------------- fase fire    */
 
 function stepFire(w: World, input: FrameInput): void {
   w.fireT++;
 
-  // tempo de fuga: o jogador ainda anda depois de atirar
+  // tempo de fuga: o jogador ainda anda depois de atirar. Se ele ficar
+  // parado, a fuga acaba antes (nao precisa esperar os 2,5 s inteiros).
   if (w.retreat > 0) {
     w.retreat--;
     if (!isCpu(w, w.cur)) retreatMove(w, input);
+    const idle = !input.left && !input.right && !input.jump;
+    w.retreatIdle = idle ? (w.retreatIdle ?? 0) + 1 : 0;
+    if (w.retreatIdle >= RETREAT_IDLE_FRAMES) w.retreat = 0;
   }
 
   if (settled(w)) {

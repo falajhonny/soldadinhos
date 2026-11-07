@@ -378,9 +378,11 @@ export function stepUnit(
   u.antV += -u.ant * 0.18 - u.vx * 0.25 + (u.moving ? Math.sin(u.hop * 2) * 0.3 : 0) + w.windVis * 0.04;
   u.antV *= 0.84;
   u.ant = clamp(u.ant + u.antV, -4, 4);
+  if (u.cheerHop && u.grounded && u.vy === 0) u.cheerHop = false;
   if (u.jumpIn > 0 && --u.jumpIn === 0 && u.alive && u.grounded) {
     u.vy = -1.7;
     u.grounded = false;
+    u.cheerHop = true;
   }
 
   if (u.inTank >= 0) {
@@ -549,12 +551,16 @@ export function subCanGo(w: World, u: Unit, nx: number): boolean {
 export function settled(w: World): boolean {
   const unitsOk = w.units.every(
     (u) =>
+      // corpo voando depois da morte e so enfeite
+      !u.alive ||
       u.drowned ||
       u.hidden ||
       u.inTank >= 0 ||
       !u.placed ||
       // paraquedista descendo devagar nao segura a troca de vez: continua caindo na proxima
       u.para ||
+      // pulinho de comemoracao e so enfeite
+      (u.cheerHop === true && Math.abs(u.vx) < 0.07) ||
       (u.role === 'sub' && !solid(w.terrain, u.x, waterY(w, u.x) + 3)) ||
       (!u.para && onGround(w, u.x, u.y, u.hw) && Math.abs(u.vx) < 0.07 && u.vy === 0),
   );

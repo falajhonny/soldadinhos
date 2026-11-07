@@ -277,4 +277,22 @@ describe('assentamento do turno', () => {
     }
     expect(settled(w)).toBe(true);
   });
+
+  it('pulinho de comemoracao e corpo voando nao seguram a troca de vez', () => {
+    const w = world();
+    for (const u of w.units) run(w, u, 120);
+    const [a, b] = w.units;
+    if (!a || !b) throw new Error('faltam soldados');
+    a.cheerHop = true;
+    a.grounded = false;
+    a.vy = -1.7;
+    b.alive = false;
+    b.grounded = false;
+    b.vx = 2;
+    b.vy = -2;
+    expect(settled(w)).toBe(true);
+    // pulinho com empurrao para o lado (explosao) ainda segura
+    a.vx = 1;
+    expect(settled(w)).toBe(false);
+  });
 });

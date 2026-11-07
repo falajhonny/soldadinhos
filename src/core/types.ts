@@ -113,6 +113,8 @@ export interface Unit {
   spin: number;
   /** Quadros ate o pulinho da comemoracao (MVP setTimeout em cheer). */
   jumpIn: number;
+  /** No ar so pelo pulinho da comemoracao (nao segura a troca de vez). */
+  cheerHop?: boolean;
   /** Lugar onde a mao da crianca poe o soldado na montagem. */
   slotX: number;
   slotY: number;
@@ -524,6 +526,8 @@ export interface World {
   fired: boolean;
   /** Quadros restantes do tempo de fuga. */
   retreat: number;
+  /** Quadros seguidos sem se mexer durante o tempo de fuga. */
+  retreatIdle?: number;
   /** Contador da fase fire. */
   fireT: number;
   /** Quadros assentados seguidos. */
