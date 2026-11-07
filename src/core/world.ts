@@ -1523,6 +1523,13 @@ function stepAi(w: World): void {
   A.t++;
 
   if (A.stage === 'think') {
+    // submarino sem misseis: o piloto da CPU sai para lutar a pe
+    if (A.t === 1) {
+      for (const v of w.units) {
+        const t = v.alive && v.team === w.cur && v.inTank >= 0 ? w.tanks[v.inTank] : undefined;
+        if (t && t.kind === 'sub' && t.ammo === 0) useSpecial(w, v);
+      }
+    }
     // a busca roda em fatias: gasta um pedaco do quadro e continua no proximo
     if (!planner) planner = new Planner(w, w.cur);
     const done = planner.step(AI_BUDGET_MS);
@@ -1568,6 +1575,15 @@ function stepAi(w: World): void {
         u.movedThisTurn = true;
       }
       if (Math.abs(u.x - before) < 0.1) A.stuck++;
+      // indo para o veiculo e travou num degrau: pula (no maximo 3 vezes)
+      if (P.kind === 'enter' && A.stuck >= 6 && (A.jumps ?? 0) < 3 && u.grounded) {
+        A.jumps = (A.jumps ?? 0) + 1;
+        A.stuck = 0;
+        u.vy = JUMP_VY;
+        u.vx = JUMP_VX * P.dir;
+        u.grounded = false;
+        emit(w, { kind: 'sfx', name: 'blip' });
+      }
     }
     if (P.kind === 'enter' && u.grounded) {
       const i = w.tanks.findIndex(

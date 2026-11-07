@@ -113,17 +113,37 @@ function digValue(w: World, team: TeamId, x: number, y: number, r: number): numb
 /** Pontos de uma explosao bem em cima do veiculo enterrado. */
 const DIG_VALUE = 16;
 
-/** Veiculo pronto, vazio e deste time, que uma posicao alcanca. */
-function vehicleAt(w: World, team: TeamId, x: number, y: number): World['tanks'][number] | null {
+
+/**
+ * Caminho para entrar num veiculo pronto deste time: alguma posicao alcancavel
+ * a pe precisa chegar perto dele (ou na beira da cratera dele, de onde o
+ * soldado cai la dentro). Devolve direcao, distancia a andar e o valor.
+ */
+function enterPlan(
+  w: World,
+  team: TeamId,
+  u: Unit,
+  positions: Ghost[],
+): { dir: -1 | 0 | 1; dist: number; value: number } | null {
+  let best: { dir: -1 | 0 | 1; dist: number; value: number } | null = null;
   for (const t of w.tanks) {
     if (!t.alive || t.state !== 'ok' || t.driver >= 0) continue;
     if (t.owner >= 0 && t.owner !== team) continue;
     if (t.kind === 'sub' && t.ammo === 0) continue;
-    const range = t.kind === 'sub' ? STRUCTURES.sub.enterRange : STRUCTURES.tank.enterRange;
-    if (Math.abs(x - t.x) < range - 2 && Math.abs(y - t.y) < (t.kind === 'sub' ? 12 : 8)) return t;
+    const dx = t.x - u.x;
+    const dist = Math.abs(dx);
+    if (dist > w.fuel + 4) continue;
+    // ja ao lado, ou uma posicao alcancavel ate a beira (no maximo 40 px) e acima
+    const reach = positions.some((p) => Math.abs(p.x - t.x) <= 40 && p.y <= t.y + 4);
+    if (!reach && dist > 14) continue;
+    const value = t.kind === 'sub' ? ENTER_SUB + t.ammo * 5 : ENTER_TANK;
+    if (!best || value > best.value) best = { dir: dx === 0 ? 1 : dx > 0 ? 1 : -1, dist: dist + 6, value };
   }
-  return null;
+  return best;
 }
+/** Valor de entrar no submarino (mais 5 por missil) e no tanque. */
+const ENTER_SUB = 70;
+const ENTER_TANK = 55;
 
 /** Pontuacao de um kit medico em (x, y). */
 export function evalHeal(w: World, team: TeamId, x: number, y: number): number {
@@ -284,17 +304,16 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
     }
     const positions = ghostPositions(w, u, w.fuel);
 
-    // veiculo desenterrado por perto: entrar nele e parte da estrategia
+    // veiculo desenterrado: entrar nele e parte da estrategia. O veiculo
+    // costuma estar no fundo da cratera, entao basta chegar na beira andando;
+    // dali o soldado pula para dentro.
     if (!ROLES[u.role].vehicle && !u.vip) {
-      for (const p of positions) {
-        const t = vehicleAt(w, team, p.x, p.y);
-        if (!t) continue;
-        const v = t.kind === 'sub' ? 22 + t.ammo * 4 : 26;
+      const e = enterPlan(w, team, u, positions);
+      if (e) {
         consider(
-          { uid: u.id, kind: 'enter', dir: p.dir, dist: p.d, facing: u.facing, aim: u.aim, power: 0 },
-          v - p.d * AI_WEIGHTS.movePerPx - (u.hp <= 30 ? 0 : 2),
+          { uid: u.id, kind: 'enter', dir: e.dir, dist: e.dist, facing: u.facing, aim: u.aim, power: 0 },
+          e.value - e.dist * AI_WEIGHTS.movePerPx,
         );
-        break;
       }
     }
 

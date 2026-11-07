@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/core/levels';
 import { activeUnit, roundOf, startTurn } from '../../src/core/turns';
 import { step } from '../../src/core/world';
+import { explode } from '../../src/core/combat';
 import { aiPlan, evalBoom } from '../../src/core/ai';
 import { emptyInput, type FrameInput, type MatchConfig, type World } from '../../src/core/types';
 import { WORLD_H, WORLD_W } from '../../src/data/constants';
@@ -183,5 +184,33 @@ describe('CPU e veiculos', () => {
     const plan = aiPlan(w, 1);
     expect(plan?.uid).toBe(u.id);
     expect(plan?.kind).toBe('shot');
+  });
+
+  it('com o submarino desenterrado no fundo da cratera, a CPU vai entrar nele', () => {
+    const w = createWorld({
+      map: 'quintal',
+      mode: 'mata',
+      weather: 'sol',
+      kind: 'cpu',
+      difficulty: 1,
+      squads: [
+        ['rifle', 'grenade', 'bazooka'],
+        ['rifle', 'grenade', 'bazooka'],
+      ],
+      seed: 5,
+    });
+    startTurn(w);
+    const s = w.tanks.find((t) => t.kind === 'sub' && t.owner === 1);
+    if (!s) throw new Error('sem submarino');
+    for (let k = 0; k < 12 && s.state === 'buried'; k++) {
+      explode(w, s.x + ((k % 3) - 1) * 8, s.y - 30 + k * 3, 'rocket', { team: 0, role: 'bazooka', gold: false, uid: -1 });
+      run(w, 20);
+    }
+    expect(s.state).toBe('ok');
+    run(w, 200);
+    w.cur = 1;
+    w.phase = 'aim';
+    w.fired = false;
+    expect(aiPlan(w, 1)?.kind).toBe('enter');
   });
 });

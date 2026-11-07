@@ -433,6 +433,8 @@ export interface AiState {
   plan: AiPlan | null;
   walked: number;
   stuck: number;
+  /** Pulos dados para vencer um degrau no caminho do veiculo. */
+  jumps?: number;
 }
 
 /** Evento emitido pelo core; render e audio consomem e esvaziam a fila. */
