@@ -734,11 +734,20 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     const X = Math.round(t.x - cx), Y = Math.round(t.y - cy); if (X < -40 || X > VW + 40) return;
     if (t.state === 'buried') {
       if (under) return;
-      // so o periscopio aparece na superficie, piscando
+      // silhueta tracejada dentro da terra (raio-x) para saber onde cavar
+      const P2 = PAL[t.owner >= 0 ? t.owner : 2];
+      ctx.save(); ctx.globalAlpha = 0.75 + Math.sin(frameN * 0.08) * 0.25;
+      const rows2 = [[-9, 9], [-12, 12], [-13, 13], [-13, 14], [-13, 14], [-12, 13], [-10, 11], [-7, 8]];
+      rows2.forEach(([a, b], i) => { const y = Y - 8 + i; for (let x = a; x < b; x++) if ((x + i + (frameN >> 3)) % 2 === 0 || i === 0 || i === 7) { ctx.fillStyle = i === 4 ? P2.L : "#ffffff"; ctx.fillRect(X + x * t.facing, y, 1, 1); } });
+      for (let y = -15; y < -8; y++) if ((y + (frameN >> 3)) % 2 === 0) { ctx.fillStyle = '#e8f0ff'; ctx.fillRect(X - 4 * t.facing, Y + y, 1, 1); ctx.fillRect(X + 4 * t.facing, Y + y, 1, 1); }
+      ctx.restore();
+      // periscopio na superficie, com luz piscando e setinha pulando
       const sy = Math.round(surfaceAt(t.x) - cy);
-      ctx.fillStyle = '#2a3440'; ctx.fillRect(X - 1, sy - 6, 3, 6); ctx.fillStyle = '#8a9aaa'; ctx.fillRect(X, sy - 6, 1, 6);
-      ctx.fillStyle = '#2a3440'; ctx.fillRect(X - 1, sy - 7, 4 * t.facing, 2);
-      ctx.fillStyle = frameN % 40 < 20 ? '#ff4040' : '#ffd040'; ctx.fillRect(X + t.facing * 3, sy - 7, 1, 1);
+      ctx.fillStyle = '#2a3440'; ctx.fillRect(X - 1, sy - 10, 3, 10); ctx.fillStyle = '#8a9aaa'; ctx.fillRect(X, sy - 10, 1, 10);
+      ctx.fillStyle = '#2a3440'; ctx.fillRect(t.facing > 0 ? X - 1 : X - 3, sy - 12, 5, 3);
+      ctx.fillStyle = frameN % 40 < 20 ? '#ff4040' : '#ffd040'; ctx.fillRect(X + t.facing * 3, sy - 11, 1, 1);
+      const bob = Math.round(Math.abs(Math.sin(frameN * 0.1)) * 3);
+      ctx.fillStyle = P2.L; ctx.fillRect(X - 2, sy - 20 - bob, 5, 1); ctx.fillRect(X - 1, sy - 19 - bob, 3, 1); ctx.fillRect(X, sy - 18 - bob, 1, 1);
       return;
     }
     if (under) return;
@@ -906,6 +915,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const u of units) if (u.alive && !u.hidden) { ctx.fillStyle = u.team ? '#ffd27a' : '#7dff6a'; ctx.fillRect(ox + Math.round(u.x / 8), oy + Math.round(u.y / 8) - 2, 1, 2); }
     for (const s of structs) if (s.alive) { ctx.fillStyle = frameN % 30 < 15 ? '#ff4040' : '#ffffff'; ctx.fillRect(ox + Math.round(s.x / 8), oy + Math.round(s.y / 8) - 1, 1, 1); }
     for (const c of crates) { ctx.fillStyle = '#ffe040'; ctx.fillRect(ox + Math.round(c.x / 8), oy + Math.round(c.y / 8) - 1, 1, 1); }
+    for (const t of tanks) if (t.alive && t.kind === 'sub') { ctx.fillStyle = frameN % 40 < 20 ? '#60e0ff' : (t.owner ? '#ffd27a' : '#7dff6a'); ctx.fillRect(ox + Math.round(t.x / 8) - 1, oy + Math.round(t.y / 8) - 1, 3, 1); }
     if (hide && hide.alive) { ctx.fillStyle = '#ffffff'; ctx.fillRect(ox + Math.round(hide.x / 8) - 1, oy + Math.round(hide.y / 8) - 2, 2, 2); }
     ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.strokeRect(ox + cx / 8 + .5, oy + cy / 8 + .5, VW / 8, VH / 8);
   }
