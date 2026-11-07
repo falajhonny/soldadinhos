@@ -99,7 +99,7 @@ import {
 
 /** Quadros entre o chamado do radio e o bombardeiro passar sobre o alvo. */
 const BOMBER_DELAY = 60;
-import { Planner, launcherSpot, subSpot } from './ai';
+import { Planner, RUN_UP, launcherSpot, subSpot, waterAhead } from './ai';
 import { makeUnit } from './levels';
 import type { Crate, FrameInput, Unit, World } from './types';
 
@@ -260,6 +260,22 @@ function stepTanks(w: World): void {
         for (let k = 0; k < 3; k++) part(w, t.x + 4, t.y - 10, rand(-1, 1), rand(-1.5, -0.5), [255, 230, 90], 10, G, 1, 2);
       }
     }
+    if (t.kind === 'sub' && t.y >= waterY(w, t.x)) {
+      // submarino e de agua: boia na superficie (e sobe junto se a agua subir)
+      const wy = waterY(w, t.x);
+      if (!t.afloat) {
+        t.afloat = true;
+        emit(w, { kind: 'banner', text: 'SUBMARINO NA ÁGUA! ◀▶ NAVEGA' });
+        emit(w, { kind: 'sfx', name: 'splash' });
+        for (let k = 0; k < 16; k++) part(w, t.x + rand(-12, 12), wy, rand(-1.2, 1.2), rand(-2.5, -0.8), [150, 200, 255], 36, G, 1);
+      }
+      t.y = wy + SUB_FLOAT;
+      t.vy = 0;
+      t.vx = 0;
+      t.grounded = true;
+      continue;
+    }
+    if (t.kind === 'sub') t.afloat = false;
     if (t.y > waterY(w, t.x) + 2) {
       const driver = t.driver >= 0 ? w.units[t.driver] : undefined;
       t.alive = false;
@@ -307,6 +323,23 @@ function stepTanks(w: World): void {
       }
     }
   }
+}
+
+/** Quanto o casco do submarino afunda na agua ao boiar. */
+const SUB_FLOAT = 3;
+
+/** Navega o submarino um passo na agua; true se andou (nao entra em terra). */
+function subSail(w: World, t: World['tanks'][number], dir: 1 | -1): boolean {
+  const nx = t.x + dir * 0.6;
+  const bow = nx + dir * 13;
+  if (bow < 4 || bow > WORLD_W - 4) return false;
+  // a proa precisa de agua funda o bastante e nada solido na altura do casco
+  if (surfaceAt(w.terrain, bow) < waterY(w, bow) + 4) return false;
+  if (tankBodyHits(w, nx, waterY(w, nx) + SUB_FLOAT - 2)) return false;
+  t.x = nx;
+  t.moving = true;
+  if (w.frame % 6 === 0) part(w, t.x - dir * 14, waterY(w, t.x), -dir * 0.4, -0.5, [200, 230, 255], 20, G, 1);
+  return true;
 }
 
 function tankBodyHits(w: World, x: number, y: number): boolean {
@@ -909,9 +942,13 @@ function stepAim(w: World, input: FrameInput): void {
     const t = w.tanks[u.inTank];
     if (t) {
       if (t.kind === 'sub') {
-        // em terra o submarino nao anda: ◀▶ vira, ▲▼ mira o tubo de missil
+        // em terra o submarino nao anda: ◀▶ vira, ▲▼ mira o tubo de missil.
+        // Na agua ◀▶ navega, gastando o combustivel como o tanque.
         if (input.left) t.facing = -1;
         if (input.right) t.facing = 1;
+        if (t.afloat && (input.left || input.right) && w.fuel > 0 && !w.charging) {
+          if (subSail(w, t, input.left ? -1 : 1)) w.fuel -= FUEL_PER_VEHICLE_STEP;
+        }
         u.facing = t.facing;
         if (input.up) t.aim = Math.min(85, t.aim + 1);
         if (input.down) t.aim = Math.max(15, t.aim - 1);
@@ -1143,6 +1180,24 @@ function useSpecial(w: World, u: Unit): void {
     if (t) {
       let x = t.x - t.facing * 16;
       if (bodyHits(w, x, t.y, u.hw, u.hh)) x = t.x + t.facing * 16;
+      if (t.afloat) {
+        // na agua so sai se tiver chao seco ao lado
+        const dry = (xx: number): boolean => surfaceAt(w.terrain, xx) < waterY(w, xx) - 2;
+        const side = [t.x - 18, t.x + 18, t.x - 26, t.x + 26].find(dry);
+        if (side === undefined) {
+          emit(w, { kind: 'banner', text: 'NÃO DÁ PARA SAIR NA ÁGUA: NAVEGUE ATÉ A MARGEM' });
+          return;
+        }
+        x = side;
+        u.x = x;
+        u.y = surfaceAt(w.terrain, x) - 1;
+        u.inTank = -1;
+        t.driver = -1;
+        u.vy = -1;
+        u.grounded = false;
+        emit(w, { kind: 'sfx', name: 'blip' });
+        return;
+      }
       u.x = x;
       u.y = t.y;
       u.inTank = -1;
@@ -1523,6 +1578,13 @@ function stepAi(w: World): void {
   A.t++;
 
   if (A.stage === 'think') {
+    // submarino sem misseis: o piloto da CPU sai para lutar a pe
+    if (A.t === 1) {
+      for (const v of w.units) {
+        const t = v.alive && v.team === w.cur && v.inTank >= 0 ? w.tanks[v.inTank] : undefined;
+        if (t && t.kind === 'sub' && t.ammo === 0) useSpecial(w, v);
+      }
+    }
     // a busca roda em fatias: gasta um pedaco do quadro e continua no proximo
     if (!planner) planner = new Planner(w, w.cur);
     const done = planner.step(AI_BUDGET_MS);
@@ -1537,7 +1599,7 @@ function stepAi(w: World): void {
       }
       w.active[w.cur] = A.plan.uid;
       emit(w, { kind: 'sfx', name: 'sel' });
-      A.stage = A.plan.dist > 0 || A.plan.kind === 'enter' ? 'walk' : 'turn';
+      A.stage = A.plan.dist > 0 || A.plan.kind === 'enter' || A.plan.kind === 'repair' ? 'walk' : 'turn';
       A.t = 0;
       A.walked = 0;
       A.stuck = 0;
@@ -1557,6 +1619,27 @@ function stepAi(w: World): void {
       endShot(w);
       return;
     }
+    // recuando para pegar impulso; no fim do recuo, pula
+    if ((A.back ?? 0) > 0 && u.grounded && P.dir !== 0) {
+      const dirBack: 1 | -1 = P.dir === 1 ? -1 : 1;
+      const x0 = u.x;
+      if (walkStep(w, u, dirBack)) {
+        walkFx(w, u, dirBack);
+        u.moving = true;
+        w.fuel -= FUEL_PER_STEP;
+      }
+      u.facing = dirBack;
+      A.back = Math.abs(u.x - x0) < 0.1 ? 0 : (A.back ?? 0) - Math.abs(u.x - x0);
+      if ((A.back ?? 0) <= 0) {
+        A.back = 0;
+        u.facing = P.dir;
+        u.vy = JUMP_VY;
+        u.vx = JUMP_VX * P.dir;
+        u.grounded = false;
+        emit(w, { kind: 'sfx', name: 'blip' });
+      }
+      return;
+    }
     if (u.grounded && P.dir !== 0) {
       const before = u.x;
       u.facing = P.dir;
@@ -1568,6 +1651,22 @@ function stepAi(w: World): void {
         u.movedThisTurn = true;
       }
       if (Math.abs(u.x - before) < 0.1) A.stuck++;
+      // indo para o veiculo: pula degrau alto (travou) ou agua logo a frente
+      const going = P.kind === 'enter' || P.kind === 'repair';
+      if (going && waterAhead(w, u.x, P.dir) && u.grounded && (A.jumps ?? 0) < 4) {
+        // agua a frente: pula dali mesmo
+        A.jumps = (A.jumps ?? 0) + 1;
+        A.stuck = 0;
+        u.vy = JUMP_VY;
+        u.vx = JUMP_VX * P.dir;
+        u.grounded = false;
+        emit(w, { kind: 'sfx', name: 'blip' });
+      } else if (going && A.stuck >= 6 && (A.jumps ?? 0) < 4 && u.grounded) {
+        // degrau alto: recua para pegar impulso e pula
+        A.jumps = (A.jumps ?? 0) + 1;
+        A.stuck = 0;
+        A.back = RUN_UP;
+      }
     }
     if (P.kind === 'enter' && u.grounded) {
       const i = w.tanks.findIndex(
@@ -1603,6 +1702,12 @@ function stepAi(w: World): void {
       if (P.kind === 'crate') {
         emit(w, { kind: 'banner', text: 'CPU FOI BUSCAR SUPRIMENTOS' });
         endShot(w);
+        return;
+      }
+      if (P.kind === 'repair') {
+        // engenheiro chegou no tanque quebrado: conserta (o R do jogador)
+        useSpecial(w, u);
+        if (!w.fired) endShot(w);
         return;
       }
       if (P.kind === 'hide' || P.kind === 'enter') {

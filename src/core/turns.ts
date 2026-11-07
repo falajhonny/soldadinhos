@@ -314,6 +314,10 @@ export function startTurn(w: World): void {
   }
 
   emit(w, { kind: 'turn', team, turnN: w.turnN });
+  // primeira vez de cada jogador: lembra onde esta o submarino enterrado
+  if (w.turnN <= 2 && !isCpu(w, team) && w.tanks.some((t) => t.kind === 'sub' && t.owner === team && t.state === 'buried')) {
+    emit(w, { kind: 'banner', text: '🎯 SEU SUBMARINO ESTÁ ENTERRADO (PERISCÓPIO)! EXPLODA A TERRA EM CIMA' });
+  }
   emit(w, {
     kind: 'banner',
     text: isCpu(w, team)

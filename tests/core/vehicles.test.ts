@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/core/levels';
 import { activeUnit, roundOf, startTurn } from '../../src/core/turns';
 import { step } from '../../src/core/world';
+import { explode } from '../../src/core/combat';
 import { aiPlan, evalBoom } from '../../src/core/ai';
 import { emptyInput, type FrameInput, type MatchConfig, type World } from '../../src/core/types';
 import { WORLD_H, WORLD_W } from '../../src/data/constants';
@@ -137,6 +138,44 @@ describe('submarino enterrado', () => {
   });
 });
 
+describe('submarino na agua', () => {
+  it('boia em vez de afundar, navega e so deixa sair na margem', () => {
+    const w = flatWorld();
+    // lago de x 150 a 260, fundo em GROUND+40, agua em GROUND+10
+    for (let y = GROUND; y < GROUND + 40; y++) for (let x = 150; x < 260; x++) w.terrain[y * WORLD_W + x] = 0;
+    w.water = GROUND + 10;
+    const u = activeUnit(w);
+    if (!u) throw new Error('sem soldado');
+    const s = sub(190, GROUND - 1, u.team, 'ok');
+    w.tanks = [s];
+    s.grounded = false;
+    s.driver = u.id;
+    u.inTank = 0;
+    run(w, 60);
+    expect(s.alive).toBe(true);
+    expect(s.afloat).toBe(true);
+    expect(Math.round(s.y)).toBe(GROUND + 10 + 3);
+    expect(u.drowned).toBe(false);
+
+    // no meio do lago nao sai
+    run(w, 1, { special: true });
+    expect(u.inTank).toBe(0);
+
+    // navega para a direita ate a margem e nao sobe na terra
+    run(w, 200, { right: true });
+    expect(s.x).toBeGreaterThan(200);
+    expect(s.x).toBeLessThan(260 - 12);
+    expect(s.alive).toBe(true);
+
+    // na margem sai em terra seca
+    run(w, 1, { special: true });
+    expect(u.inTank).toBe(-1);
+    run(w, 30);
+    expect(u.drowned).toBe(false);
+    expect(u.x).toBeGreaterThan(258);
+  });
+});
+
 describe('reforco escolhido (L)', () => {
   it('gasta o reforco da mochila e chama o aviao com o soldado escolhido', () => {
     const w = flatWorld();
@@ -183,5 +222,56 @@ describe('CPU e veiculos', () => {
     const plan = aiPlan(w, 1);
     expect(plan?.uid).toBe(u.id);
     expect(plan?.kind).toBe('shot');
+  });
+
+  it('com o submarino desenterrado no fundo da cratera, a CPU vai entrar nele', () => {
+    const w = createWorld({
+      map: 'quintal',
+      mode: 'mata',
+      weather: 'sol',
+      kind: 'cpu',
+      difficulty: 1,
+      squads: [
+        ['rifle', 'grenade', 'bazooka'],
+        ['rifle', 'grenade', 'bazooka'],
+      ],
+      seed: 5,
+    });
+    startTurn(w);
+    const s = w.tanks.find((t) => t.kind === 'sub' && t.owner === 1);
+    if (!s) throw new Error('sem submarino');
+    for (let k = 0; k < 12 && s.state === 'buried'; k++) {
+      explode(w, s.x + ((k % 3) - 1) * 8, s.y - 30 + k * 3, 'rocket', { team: 0, role: 'bazooka', gold: false, uid: -1 });
+      run(w, 20);
+    }
+    expect(s.state).toBe('ok');
+    run(w, 200);
+    w.cur = 1;
+    w.phase = 'aim';
+    w.fired = false;
+    expect(aiPlan(w, 1)?.kind).toBe('enter');
+  });
+
+  it('na vantagem, o engenheiro da CPU vai consertar o tanque quebrado', () => {
+    const w = flatWorld({ kind: 'cpu', squads: [['rifle', 'rifle'], ['engineer', 'rifle']] });
+    w.cur = 1;
+    const eng = w.units.find((v) => v.team === 1 && v.role === 'engineer');
+    if (!eng) throw new Error('sem engenheiro');
+    // jogador ferido e longe: nenhum tiro bom, a CPU esta na frente
+    for (const v of w.units) if (v.team === 0) v.hp = 40;
+    w.tanks = [{ ...sub(eng.x - 30, GROUND - 1, -1, 'ok'), kind: 'tank', state: 'broken', ammo: -1, hp: 40, max: 150 }];
+    const plan = aiPlan(w, 1);
+    expect(plan?.kind).toBe('repair');
+    expect(plan?.uid).toBe(eng.id);
+  });
+
+  it('cavar ate o tanque enterrado vale mais quando a CPU esta na frente', () => {
+    const w = flatWorld({ kind: 'cpu' });
+    w.tanks = [{ ...sub(380, GROUND + 24, -1, 'buried'), kind: 'tank', ammo: -1, hp: 150, max: 150 }];
+    const even = evalBoom(w, 1, 380, GROUND + 4, 'rocket');
+    for (const v of w.units) if (v.team === 0) v.hp = 30;
+    const ahead = evalBoom(w, 1, 380, GROUND + 4, 'rocket');
+    expect(even).toBeGreaterThan(0);
+    expect(ahead).toBeGreaterThan(even);
   });
 });

@@ -264,4 +264,17 @@ describe('assentamento do turno', () => {
     flyer.vy = -3;
     expect(settled(w)).toBe(false);
   });
+
+  it('caixa ou paraquedista descendo nao seguram a troca de vez', () => {
+    const w = world();
+    for (const u of w.units) run(w, u, 120);
+    w.crates.push({ x: 100, y: 20, vy: 0.4, alive: true, para: true, type: 'med', team: -1 } as never);
+    const u0 = w.units[0];
+    if (u0) {
+      u0.para = true;
+      u0.grounded = false;
+      u0.vy = 0.5;
+    }
+    expect(settled(w)).toBe(true);
+  });
 });

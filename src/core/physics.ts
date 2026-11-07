@@ -553,6 +553,8 @@ export function settled(w: World): boolean {
       u.hidden ||
       u.inTank >= 0 ||
       !u.placed ||
+      // paraquedista descendo devagar nao segura a troca de vez: continua caindo na proxima
+      u.para ||
       (u.role === 'sub' && !solid(w.terrain, u.x, waterY(w, u.x) + 3)) ||
       (!u.para && onGround(w, u.x, u.y, u.hw) && Math.abs(u.vx) < 0.07 && u.vy === 0),
   );
@@ -570,7 +572,6 @@ export function settled(w: World): boolean {
     w.flames.length === 0 &&
     w.balls.length === 0 &&
     w.delayed.length === 0 &&
-    w.crates.every((c) => !c.alive || !c.para) &&
     w.react === null &&
     w.retreat <= 0
   );

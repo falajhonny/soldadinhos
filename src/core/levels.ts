@@ -4,7 +4,7 @@
  */
 
 import { WORLD_H, WORLD_W, UNIT_HP, PARA_HP, UNIT_HW, UNIT_HH, WALK_SPEED, WALK_STEP, GENERAL_HP, FUEL, TURN_FRAMES, WATER_START } from '../data/constants';
-import { AIR, DIRT } from '../data/materials';
+import { AIR, DIRT, GRASS, SAND } from '../data/materials';
 import { MAPS, PROPS, STRUCTURES, type MapDef, type MapId } from '../data/maps';
 import { NAMES, ROLES, type RoleId } from '../data/roles';
 import { doctrinesFor } from '../data/doctrines';
@@ -407,21 +407,40 @@ export function mapDef(id: MapId): MapDef {
  * 18% e 34% da largura (espelhado para o lado caqui). null se nao couber.
  */
 function buriedSubX(terrain: Uint8Array, side: 0 | 1): number | null {
-  const lo = Math.round(WORLD_W * 0.18);
-  const hi = Math.round(WORLD_W * 0.34);
-  for (let k = 0; k <= hi - lo; k += 6) {
-    const xs = lo + k;
-    const x = side === 0 ? xs : WORLD_W - xs;
-    const top = surfaceAt(terrain, x);
-    const deep = top + STRUCTURES.sub.depth;
-    if (deep >= WORLD_H - 12) continue;
-    // precisa de chao solido em toda a largura do casco
-    let ok = true;
-    for (let dx = -12; dx <= 12 && ok; dx += 4) {
-      const t2 = surfaceAt(terrain, x + dx);
-      if (Math.abs(t2 - top) > 10 || terrain[deep * WORLD_W + Math.round(x + dx)] === AIR) ok = false;
+  // primeiro a faixa preferida; se nao couber, uma faixa mais larga
+  for (const [a, b] of [
+    [0.18, 0.34],
+    [0.1, 0.44],
+  ] as const) {
+    const lo = Math.round(WORLD_W * a);
+    const hi = Math.round(WORLD_W * b);
+    for (let k = 0; k <= hi - lo; k += 6) {
+      const xs = lo + k;
+      const x = side === 0 ? xs : WORLD_W - xs;
+      if (diggable(terrain, x)) return x;
     }
-    if (ok) return x;
   }
   return null;
+}
+
+/**
+ * Da para enterrar o submarino em x? Toda a coluna, da superficie ate o fundo
+ * do casco, precisa ser terra/grama/areia: nada de aco (bunker), vao vazio ou
+ * desnivel grande.
+ */
+function diggable(terrain: Uint8Array, x: number): boolean {
+  const top = surfaceAt(terrain, x);
+  const deep = top + STRUCTURES.sub.depth;
+  if (deep >= WORLD_H - 12) return false;
+  for (let dx = -14; dx <= 14; dx += 2) {
+    const xx = Math.round(x + dx);
+    if (xx < 0 || xx >= WORLD_W) return false;
+    const t2 = surfaceAt(terrain, xx);
+    if (Math.abs(t2 - top) > 10) return false;
+    for (let y = t2; y <= deep; y++) {
+      const m = terrain[y * WORLD_W + xx];
+      if (m === AIR || (m !== DIRT && m !== GRASS && m !== SAND)) return false;
+    }
+  }
+  return true;
 }

@@ -193,7 +193,7 @@ export class Hud {
       let s = `<b style="color:#fff">${u.name.toUpperCase()}</b> · `;
       if (u.hidden) s += 'Escondido na lata: imune e +10 HP por turno. ◀▶ sai. A lata tomba após 3 turnos.';
       else if (u.inTank >= 0 && w.tanks[u.inTank]?.kind === 'sub') {
-        s += `SUBMARINO: ◀▶ vira, ▲▼ mira, segure A: míssil que a antiaérea NÃO pega (${w.tanks[u.inTank]?.ammo ?? 0} restantes). R sai.`;
+        s += `SUBMARINO: ◀▶ ${w.tanks[u.inTank]?.afloat ? 'navega' : 'vira'}, ▲▼ mira, segure A: míssil que a antiaérea NÃO pega (${w.tanks[u.inTank]?.ammo ?? 0} restantes). R sai.`;
       } else if (u.inTank >= 0) s += 'TANQUE: ◀▶ anda, ▲▼ mira o canhão, segure A p/ força. Imune a bala. R sai.';
       else if (u.role === 'engineer') {
         s += `PROJETO (▲▼): <b style="color:#ffe060">${BLUEPRINT_NAMES[BLUEPRINTS[u.bp] ?? 'sand']}</b> · peças 🔧×${w.teams[u.team].inv.parts}. A constrói. R conserta.`;
@@ -237,6 +237,11 @@ export class Hud {
       this.docline.innerHTML = docs;
       this.lastDocs = docs;
     }
+  }
+
+  /** Ajuda do soldado e doutrinas, para as dicas da pausa. */
+  tipsHtml(): string {
+    return [this.lastInfo, this.lastDocs].filter((s) => s !== '').join('<br><br>');
   }
 
   /** Clique num cartao troca o soldado ativo. */
