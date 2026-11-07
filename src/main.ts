@@ -340,6 +340,7 @@ class App {
         mode: this.saveData.options.mode,
         weather: this.saveData.options.weather,
         difficulty: this.saveData.options.difficulty,
+        vest: this.saveData.options.vest,
       };
 
       let cfg: MatchConfig;
@@ -503,6 +504,7 @@ class App {
     this.saveData.options.mode = o.mode;
     this.saveData.options.weather = o.weather;
     this.saveData.options.difficulty = o.difficulty;
+    this.saveData.options.vest = o.vest;
     save(this.saveData);
   }
 
@@ -667,6 +669,7 @@ class App {
       mode: this.saveData.options.mode,
       weather: this.saveData.options.weather,
       difficulty: this.saveData.options.difficulty,
+      vest: this.saveData.options.vest,
     };
 
     if (how === 'host') {

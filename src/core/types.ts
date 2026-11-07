@@ -84,6 +84,8 @@ export interface Unit {
   lastHit: { team: TeamId; role: string; turnN: number } | null;
   /** General do modo Proteja o General. */
   vip: boolean;
+  /** Vestindo o colete salva-vidas (nao se afoga). */
+  vest?: boolean;
   /** Projeto selecionado do engenheiro. */
   bp: number;
   /** Dano total causado nesta partida, para o XP. */
@@ -293,7 +295,21 @@ export interface Pond {
 export type PlaneDrop =
   | { kind: 'trooper'; x: number; team: TeamId; role: RoleId; done: boolean }
   | { kind: 'parts'; x: number; team: TeamId; amount: number; done: boolean }
-  | { kind: 'crate'; x: number; type: CrateType; done: boolean; team?: TeamId };
+  | { kind: 'crate'; x: number; type: CrateType; done: boolean; team?: TeamId }
+  | { kind: 'vest'; x: number; done: boolean };
+
+/** Colete salva-vidas da morte subita. */
+export interface Vest {
+  x: number;
+  y: number;
+  vy: number;
+  /** Descendo de paraquedas. */
+  para: boolean;
+  /** Id de quem veste, ou -1 (no chao). */
+  holder: number;
+  /** Vezes que quem veste ainda precisa aguentar. */
+  left: number;
+}
 
 /** Aviao de suprimentos cruzando o ceu. */
 export interface Plane {
@@ -480,6 +496,8 @@ export interface MatchConfig {
   difficulty: 0 | 1 | 2;
   squads: readonly [readonly RoleId[], readonly RoleId[]];
   seed: number;
+  /** Colete salva-vidas na morte subita (padrao: desligado). */
+  vest?: boolean;
 }
 
 /** Estado completo do jogo. Serializar isto salva a partida. */
@@ -539,6 +557,9 @@ export interface World {
   windVis: number;
   water: number;
   suddenDeath: boolean;
+  /** O colete salva-vidas cai na morte subita. */
+  vestOn?: boolean;
+  vest?: Vest | null;
   weather: Weather;
   mode: GameMode;
   matchKind: MatchKind;

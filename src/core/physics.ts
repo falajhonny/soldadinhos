@@ -442,6 +442,8 @@ export function stepUnit(
       if (w.frame % 14 === 0) part(w, u.x - u.facing * 9, wl, rand(-0.2, 0.2), -0.2, [200, 230, 255], 14, 0, 1);
       return;
     }
+  } else if (u.vest && u.alive && vestFloat(w, u)) {
+    return;
   } else if (u.y > waterY(w, u.x) + 3) {
     onDrown(u);
     return;
@@ -536,6 +538,21 @@ export function stepUnit(
   if (u.y > WORLD_H + 20) u.y = WORLD_H + 20;
 }
 
+/** Na agua com o colete salva-vidas: boia na superficie e pode remar. */
+function vestFloat(w: World, u: Unit): boolean {
+  const wl = waterY(w, u.x);
+  const deep = u.y > wl + 2;
+  if (!deep && !(u.y >= wl - 1 && !onGround(w, u.x, u.y, u.hw))) return false;
+  u.y = wl + 2;
+  u.vy = 0;
+  u.grounded = true;
+  u.para = false;
+  u.vx *= 0.8;
+  if (Math.abs(u.vx) < 0.05) u.vx = 0;
+  u.x = clamp(u.x + u.vx, 4, WORLD_W - 4);
+  return true;
+}
+
 /** O submarino so navega dentro da mesma lagoa. */
 export function subCanGo(w: World, u: Unit, nx: number): boolean {
   const wl = waterY(w, u.x);
@@ -562,6 +579,8 @@ export function settled(w: World): boolean {
       // pulinho de comemoracao e so enfeite
       (u.cheerHop === true && Math.abs(u.vx) < 0.07) ||
       (u.role === 'sub' && !solid(w.terrain, u.x, waterY(w, u.x) + 3)) ||
+      // boiando de colete
+      (u.vest === true && u.y >= waterY(w, u.x) + 1 && Math.abs(u.vx) < 0.07) ||
       (!u.para && onGround(w, u.x, u.y, u.hw) && Math.abs(u.vx) < 0.07 && u.vy === 0),
   );
   const structsOk = w.structs.every((s) => !s.alive || onGround(w, s.x, s.y));

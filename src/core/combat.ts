@@ -238,6 +238,8 @@ export function cheer(w: World, team: TeamId): void {
 /** Afoga uma unidade na poca (MVP drown). */
 export function drown(w: World, u: Unit): void {
   if (u.drowned) return;
+  // colete salva-vidas: boia em vez de afogar
+  if (u.vest && u.alive) return;
   const was = u.alive;
   u.alive = false;
   u.hp = 0;

@@ -101,6 +101,7 @@ import {
 const BOMBER_DELAY = 60;
 import { Planner, RUN_UP, launcherSpot, subSpot, waterAhead } from './ai';
 import { makeUnit } from './levels';
+import { spawnVest, stepVest } from './vest';
 import type { Crate, FrameInput, Unit, World } from './types';
 
 /** Projetos do engenheiro, na ordem em que as setas percorrem. */
@@ -126,6 +127,7 @@ export function step(w: World, input: FrameInput): void {
   stepWind(w);
   stepPlanes(w);
   stepCrates(w);
+  stepVest(w);
   stepBalls(w);
   stepUnits(w);
   stepTanks(w);
@@ -2108,6 +2110,8 @@ function stepPlanes(w: World): void {
         u.vy = 0.2;
         w.units.push(u);
         emit(w, { kind: 'banner', text: 'PARAQUEDISTA LANÇADO!' });
+      } else if (d.kind === 'vest') {
+        spawnVest(w, pl.x, 22);
       } else if (d.kind === 'crate') {
         w.crates.push({ x: pl.x, y: 22, vx: 0, vy: 0.2, type: d.type, para: true, alive: true, team: d.team });
       } else {

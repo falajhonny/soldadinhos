@@ -272,7 +272,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
 
   // ===================== ESTADO (espelho do World no formato do MVP) =====================
   const BOMBER_V = 3, BOMBER_Y = 36; let bombers = [], bomberSeen = new Map();
-  let units = [], structs = [], projs = [], tanks = [], crates = [], planes = [], balls = [], wets = [], hide = null, boss = null, flames = [], fires = [], props = [], flags = [];
+  let units = [], structs = [], projs = [], tanks = [], crates = [], vest = null, planes = [], balls = [], wets = [], hide = null, boss = null, flames = [], fires = [], props = [], flags = [];
   const fx = w.fx;
   let parts = fx.parts, booms = fx.booms, tracers = fx.tracers, pops = fx.pops, smokes = fx.smokes;
   let clouds = [], streaks = [], leaves = [], rain = [];
@@ -319,6 +319,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     SW.length = structs.length;
     projs = w.projs.map((p) => Object.assign({}, p, { lock: p.lock !== undefined ? structs[p.lock] : undefined }));
     crates = w.crates.filter((c) => c.alive);
+    vest = w.vest && w.vest.holder < 0 ? w.vest : null;
     planes = w.planes; balls = w.balls; wets = w.wets; flames = w.flames; fires = w.fires; props = w.props; flags = w.flags;
     hide = w.hide ? Object.assign({}, w.hide, { occ: w.hide.occ >= 0 ? units[w.hide.occ] || null : null }) : null;
     const S = w.setup;
@@ -508,6 +509,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const t of tanks) drawTank(t, cx, cy);
     drawProps(cx, cy);
     for (const c of crates) drawCrate(c, cx, cy);
+    if (vest) drawVest(vest, cx, cy);
     for (const u of units) drawUnit(u, cx, cy);
     for (const b of balls) drawBall(b, cx, cy);
     drawFireStuff(cx, cy); drawTools(cx, cy);
@@ -673,6 +675,28 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (loaded) { ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-4, 4, 9, 3); ctx.fillStyle = '#d03030'; ctx.fillRect(4, 4, 2, 3); ctx.fillStyle = '#888'; ctx.fillRect(-5, 4, 1, 3); }
     ctx.restore();
   }
+  /** Colete salva-vidas laranja com faixa refletiva (o mesmo desenho vestido). */
+  function vestShape(X, Y) {
+    ctx.fillStyle = '#7a2e00'; ctx.fillRect(X - 4, Y - 7, 9, 8);
+    ctx.fillStyle = '#ff7a1a'; ctx.fillRect(X - 3, Y - 6, 7, 6);
+    ctx.fillStyle = '#ffb060'; ctx.fillRect(X - 3, Y - 6, 7, 1);
+    ctx.fillStyle = '#7a2e00'; ctx.fillRect(X, Y - 7, 1, 3);
+    ctx.fillStyle = '#f4f4f4'; ctx.fillRect(X - 3, Y - 3, 7, 1);
+  }
+
+  function drawVest(v, cx, cy) {
+    const X = Math.round(v.x - cx); let Y = Math.round(v.y - cy); if (X < -20 || X > VW + 20) return;
+    let wl = WATER; for (const p of ponds) if (v.x >= p.x0 && v.x <= p.x1 && p.level < wl) wl = p.level;
+    const float = !v.para && v.y >= wl - 0.5;
+    if (float) Y += Math.round(Math.sin(frameN * 0.08) * 1);
+    if (v.para) {
+      ctx.strokeStyle = '#e8e8e8'; ctx.beginPath(); ctx.moveTo(X - 3 + .5, Y - 7); ctx.lineTo(X - 7 + .5, Y - 16); ctx.moveTo(X + 3 + .5, Y - 7); ctx.lineTo(X + 7 + .5, Y - 16); ctx.stroke();
+      for (let i = -8; i <= 8; i++) { const h = Math.round(Math.sqrt(64 - i * i) * 0.6); ctx.fillStyle = (Math.floor((i + 8) / 3) % 2) ? '#ffd040' : '#ff7a1a'; ctx.fillRect(X + i, Y - 17 - h, 1, h + 1); }
+    }
+    vestShape(X, Y + (float ? 2 : 0));
+    if (!v.para && frameN % 50 < 25) drawNum('!', X, Y - 14, '#ff9a30');
+  }
+
   function drawCrate(c, cx, cy) {
     const X = Math.round(c.x - cx), Y = Math.round(c.y - cy); if (X < -20 || X > VW + 20) return;
     if (c.para) {
@@ -858,6 +882,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     ctx.save(); ctx.translate(X, Y + 1); ctx.scale(u.facing, 1); if (rot) ctx.rotate(rot);
     if (!u.alive) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.85); ctx.drawImage(img, -14, -25); ctx.restore(); ctx.globalAlpha = 1; ctx.filter = 'none';
     if (!u.alive) return;
+    if (u.vest && !ROLES[u.role].vehicle) { const ty = Y + 1; ctx.fillStyle = '#7a2e00'; ctx.fillRect(X - 3, ty - 12, 7, 7); ctx.fillStyle = '#ff7a1a'; ctx.fillRect(X - 2, ty - 11, 5, 5); ctx.fillStyle = '#ffb060'; ctx.fillRect(X - 2, ty - 11, 5, 1); ctx.fillStyle = '#f4f4f4'; ctx.fillRect(X - 2, ty - 8, 5, 1); }
     if (u.vip) { ctx.fillStyle = '#ffd040'; const cyy = (ROLES[u.role].vehicle ? Y - HH(u) - 6 : Y - 23) - 5; ctx.fillRect(X - 3, cyy, 7, 2); ctx.fillRect(X - 3, cyy - 2, 1, 2); ctx.fillRect(X, cyy - 3, 1, 3); ctx.fillRect(X + 3, cyy - 2, 1, 2); }
     if (u.burn > 0) { if (frameN % 4 < 2) { ctx.fillStyle = '#ff7020'; ctx.fillRect(X - 2 + (frameN >> 2) % 3, Y - 17, 2, 3); ctx.fillStyle = '#ffd040'; ctx.fillRect(X + 1, Y - 12, 1, 2); } if (frameN % 12 === 0 && !drawnTick) part(u.x, u.y - 16, game.windVis * 0.1, -0.4, [90, 90, 90], 40, -0.004, 2, 3); }
     if (u.gold && frameN % 12 < 6) { ctx.fillStyle = '#ffe040'; ctx.fillRect(X + rand(-5, 5) | 0, Y - rand(2, 18) | 0, 1, 1); }
