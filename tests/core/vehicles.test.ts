@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { createWorld } from '../../src/core/levels';
+import { createWorld, makeUnit } from '../../src/core/levels';
 import { activeUnit, roundOf, startTurn } from '../../src/core/turns';
 import { step } from '../../src/core/world';
 import { explode } from '../../src/core/combat';
@@ -173,6 +173,76 @@ describe('submarino na agua', () => {
     run(w, 30);
     expect(u.drowned).toBe(false);
     expect(u.x).toBeGreaterThan(258);
+  });
+});
+
+describe('submarino na enchente da morte subita', () => {
+  function flood(): World {
+    const w = flatWorld();
+    // morrinho no meio, que a agua cobre depois
+    for (let y = GROUND - 20; y < GROUND; y++) for (let x = 300; x < 340; x++) w.terrain[y * WORLD_W + x] = 1;
+    return w;
+  }
+  const drive = (w: World, n: number, inp: Partial<FrameInput> = {}): void => {
+    for (let i = 0; i < n; i++) {
+      w.timer = 999;
+      w.fuel = 999;
+      step(w, { ...emptyInput(), ...inp });
+    }
+  };
+
+  it('o submarino em terra boia quando a agua chega, sobe junto e navega ate por cima do morro', () => {
+    const w = flood();
+    const u = activeUnit(w);
+    if (!u) throw new Error('sem soldado');
+    const s = sub(200, GROUND - 1, u.team, 'ok');
+    w.tanks = [s];
+    s.driver = u.id;
+    u.inTank = 0;
+    drive(w, 10, { right: true });
+    expect(s.afloat).toBeFalsy();
+    expect(s.x).toBe(200);
+
+    // enchente rasa: 2 px de agua sobre o chao ja da para navegar
+    w.water = GROUND - 2;
+    drive(w, 20);
+    expect(s.afloat).toBe(true);
+    let x0 = s.x;
+    drive(w, 60, { right: true });
+    expect(s.x).toBeGreaterThan(x0 + 30);
+    // o morro ainda e terra seca: para na encosta
+    drive(w, 200, { right: true });
+    expect(s.x).toBeLessThan(300);
+
+    // a agua sobe mais: o submarino sobe junto e passa por cima do morro
+    w.water = GROUND - 40;
+    drive(w, 20);
+    expect(Math.round(s.y)).toBe(GROUND - 40 + 3);
+    x0 = s.x;
+    drive(w, 300, { right: true });
+    expect(s.x).toBeGreaterThan(340);
+    expect(s.alive).toBe(true);
+    expect(u.drowned).toBe(false);
+  });
+
+  it('o submarino do engenheiro tambem boia e navega na enchente', () => {
+    const w = flood();
+    const v = makeUnit(w.units.length, 0, 'sub', 200, GROUND - 1);
+    w.units.push(v);
+    w.cur = 0;
+    w.active[0] = v.id;
+    drive(w, 10, { right: true });
+    expect(v.x).toBe(200);
+    w.water = GROUND - 2;
+    drive(w, 20);
+    const x0 = v.x;
+    drive(w, 60, { right: true });
+    expect(v.x).toBeGreaterThan(x0 + 30);
+    expect(v.y).toBeLessThan(GROUND + 3);
+    w.water = GROUND - 40;
+    drive(w, 300, { right: true });
+    expect(v.x).toBeGreaterThan(340);
+    expect(v.alive).toBe(true);
   });
 });
 

@@ -381,8 +381,8 @@ function subSail(w: World, t: World['tanks'][number], dir: 1 | -1): boolean {
   const nx = t.x + dir * 0.6;
   const bow = nx + dir * 13;
   if (bow < 4 || bow > WORLD_W - 4) return false;
-  // a proa precisa de agua funda o bastante e nada solido na altura do casco
-  if (surfaceAt(w.terrain, bow) < waterY(w, bow) + 4) return false;
+  // a proa precisa de agua por cima do chao (vale a enchente rasa) e nada solido na altura do casco
+  if (surfaceAt(w.terrain, bow) <= waterY(w, bow)) return false;
   if (tankBodyHits(w, nx, waterY(w, nx) + SUB_FLOAT - 2)) return false;
   t.x = nx;
   t.moving = true;
