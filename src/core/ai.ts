@@ -49,7 +49,7 @@ export function evalBoom(w: World, team: TeamId, x: number, y: number, boomId: B
     if (u.team !== team) {
       if (tank) s += dm * AI_WEIGHTS.inTank;
       else if (u.role === 'launcher') s += dm * AI_WEIGHTS.launcherMul + AI_WEIGHTS.launcherBonus;
-      else if (u.vip) s += dm * AI_WEIGHTS.vipMul;
+      else if (u.vip || u.vest) s += dm * AI_WEIGHTS.vipMul;
       else s += dm;
       if (!tank && dm >= u.hp) s += AI_WEIGHTS.killBonus;
     } else {
@@ -279,6 +279,10 @@ function crateValue(w: World, team: TeamId, u: Unit, type: string): number {
       return 14;
     case 'parts':
       return 11;
+    case 'jetpart':
+      return 26;
+    case 'rope':
+      return 18;
     default:
       return 0;
   }
@@ -300,8 +304,16 @@ export function crateBonus(w: World, team: TeamId, p: { uid: number; dir: number
     if (c.x < x0 || c.x > x1 || Math.abs(c.y - u.y) > 30) continue;
     v += crateValue(w, team, u, c.type);
   }
+  // colete salva-vidas no chao: vale muito (vence a partida)
+  const vest = w.vest;
+  if (vest && vest.holder < 0 && !vest.para && vest.x >= x0 && vest.x <= x1 && Math.abs(vest.y - u.y) < 30) {
+    v += VEST_VALUE;
+  }
   return v;
 }
+
+/** Pontos de ir pegar o colete salva-vidas. */
+const VEST_VALUE = 70;
 
 /** Posicao alcancavel andando. */
 export interface Ghost {

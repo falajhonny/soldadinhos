@@ -24,6 +24,8 @@ import { STRUCTURES } from '../data/maps';
 import { Rng, clamp } from './rng';
 import { cheer, emit, heal, hurt, teamDoctrines } from './combat';
 import { surfaceAt } from './terrain';
+import { vestDropX, vestTick, vestWinner } from './vest';
+import { carrierDrops, jetTurn } from './carrier';
 import type { CrateType, PlaneDrop, TeamId, World } from './types';
 
 /** Unidade ativa do time da vez. */
@@ -279,11 +281,21 @@ export function startTurn(w: World): void {
       w.suddenDeath = true;
       emit(w, { kind: 'banner', text: 'MORTE SÚBITA: LIGARAM A MANGUEIRA!' });
       emit(w, { kind: 'hose' });
+      // colete salva-vidas: um aviao larga num ponto qualquer
+      if (w.vestOn && !w.vest) {
+        const x = vestDropX(w, rng);
+        callPlane(w, [{ kind: 'vest', x, done: false }], rng.chance(0.5) ? 1 : -1);
+      }
     }
     w.water = Math.max(WATER_MIN, w.water - WATER_RISE);
   }
 
   rollEvent(w, rng);
+
+  // porta-avioes: caca pousa/reabastece; pecas e corda caem de aviao
+  jetTurn(w, team);
+  const cd = carrierDrops(w, rng);
+  if (cd.length) callPlane(w, cd, rng.chance(0.5) ? 1 : -1);
 
   // unidade ativa: gira entre os vivos do time
   const alive = w.units.filter((u) => u.team === team && u.alive);
@@ -358,6 +370,9 @@ export function checkWin(w: World): 'win' | 'lose' | 'draw' | null {
   if (!a0 && !a1) return 'draw';
   if (!a1) return 'win';
   if (!a0) return 'lose';
+  // colete salva-vidas: aguentou 3 rodadas vestido
+  const vw = vestWinner(w);
+  if (vw !== null) return vw === 0 ? 'win' : 'lose';
   return null;
 }
 
@@ -386,6 +401,7 @@ export function endTurn(w: World): void {
     }
   }
 
+  vestTick(w);
   const res = checkWin(w);
   if (res) {
     w.result = res;

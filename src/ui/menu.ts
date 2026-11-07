@@ -22,6 +22,8 @@ export interface MenuOptions {
   mode: GameMode;
   weather: Weather | 'aleatorio';
   difficulty: DifficultyId;
+  /** Colete salva-vidas na morte subita. */
+  vest: boolean;
 }
 
 /** O que a tela de esquadrao mostra: titulo, inimigo e quais opcoes. */
@@ -126,6 +128,7 @@ export class Menu {
           ${view.setup ? cycle('mode', t('menu.modo'), t(`modos.${options.mode}`)) : ''}
           ${view.setup ? cycle('weather', t('menu.clima'), options.weather === 'aleatorio' ? t('menu.aleatorio') : t(`clima.${options.weather}`)) : ''}
           ${view.setup ? cycle('map', t('menu.mapa'), MAPS[options.map].nome) : ''}
+          ${view.setup ? cycle('vest', '🦺 COLETE', options.vest ? 'LIGADO' : 'DESLIGADO') : ''}
           ${view.cpu ? cycle('diff', 'CPU', DIFFICULTIES[options.difficulty]?.nome ?? '') : ''}
           <button class="mbtn" data-go ${chosen.length === need ? '' : 'disabled'}>PRONTO ▶ (${chosen.length}/${need})</button>
           <button class="mbtn" data-clear>LIMPAR ESQUADRAO</button>
@@ -153,6 +156,8 @@ export class Menu {
             } else if (k === 'weather') {
               const i = WEATHERS.indexOf(options.weather);
               options.weather = WEATHERS[(i + 1) % WEATHERS.length];
+            } else if (k === 'vest') {
+              options.vest = !options.vest;
             } else if (k === 'diff') {
               options.difficulty = ((options.difficulty + 1) % 3) as DifficultyId;
             }
@@ -338,6 +343,7 @@ export function toMatchConfig(
     difficulty: choice.options.difficulty,
     squads: [choice.squad, enemy],
     seed,
+    vest: choice.options.vest,
   };
 }
 

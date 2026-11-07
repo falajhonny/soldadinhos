@@ -11,6 +11,9 @@ import { TURN_FRAMES } from '../data/constants';
 import { aaCovering, isMarked, teamDoctrines } from '../core/combat';
 import { activeUnit, isCpu } from '../core/turns';
 import { BLUEPRINTS, BLUEPRINT_NAMES } from '../core/world';
+import { vestHolder, vestRoundsLeft } from '../core/vest';
+import { jetReady } from '../core/carrier';
+import { CARRIER } from '../data/carrier';
 import type { World } from '../core/types';
 
 /** Elementos da HUD, buscados uma vez. */
@@ -132,6 +135,15 @@ export class Hud {
     if (w.mode === 'rei') m += ` 🥫 ${w.teams[0].score}×${w.teams[1].score}`;
     else if (w.mode === 'vip') m += ' 👑 VIP';
     else if (w.mode === 'bandeira') m += ' 🚩 BANDEIRA';
+    if (w.carrier) {
+      const T = w.teams[w.cur];
+      const n = T.jetParts ?? 0;
+      m += jetReady(w, w.cur) ? ' ✈ PRONTO (L)' : n >= CARRIER.jetParts ? ' ✈ …' : ` ✈ ${n}/${CARRIER.jetParts}`;
+    }
+    if (w.vest) {
+      const h = vestHolder(w);
+      m += h ? ` 🦺 ${TEAM_NAMES[h.team]}: ${vestRoundsLeft(w)} ROD.` : ' 🦺 SOLTO';
+    }
     if (m.trim()) {
       this.modeTag.style.display = 'block';
       this.set(this.modeTag, m);

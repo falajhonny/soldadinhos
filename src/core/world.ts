@@ -36,6 +36,7 @@ import {
   WORLD_W,
 } from '../data/constants';
 import { AI_WEIGHTS } from '../data/difficulty';
+import { BOOMS } from '../data/booms';
 import { DOCTRINE_VALUES } from '../data/doctrines';
 import { BULLETS, FLAMER, MEDKIT, ROLES, ROLE_ORDER } from '../data/roles';
 import { PROPS, STRUCTURES } from '../data/maps';
@@ -101,6 +102,8 @@ import {
 const BOMBER_DELAY = 60;
 import { Planner, RUN_UP, launcherSpot, subSpot, waterAhead } from './ai';
 import { makeUnit } from './levels';
+import { spawnVest, stepVest } from './vest';
+import { JET_AI_MIN, JET_CALL, addJetPart, jetBlast, jetBusy, jetReady, jetTarget, launchJet, stepJet, tieRope } from './carrier';
 import type { Crate, FrameInput, Unit, World } from './types';
 
 /** Projetos do engenheiro, na ordem em que as setas percorrem. */
@@ -125,7 +128,9 @@ export function step(w: World, input: FrameInput): void {
 
   stepWind(w);
   stepPlanes(w);
+  stepJet(w);
   stepCrates(w);
+  stepVest(w);
   stepBalls(w);
   stepUnits(w);
   stepTanks(w);
@@ -190,8 +195,7 @@ function checkFlag(w: World): void {
 /* ------------------------------------------------------------------ unidades */
 
 function stepUnits(w: World): void {
-  for (const u of w.units) u.moving = false;
-  for (const t of w.tanks) t.moving = false;
+  // a fisica le o "andou no quadro anterior" (balanco da antena) antes de zerar
   for (const u of w.units) {
     stepUnit(
       w,
@@ -204,6 +208,7 @@ function stepUnits(w: World): void {
         void unit;
       },
     );
+    u.moving = false;
   }
 }
 
@@ -215,6 +220,7 @@ function stepTanks(w: World): void {
     if (!t) continue;
     t.recoil = Math.max(0, t.recoil - 0.3);
     t.ant += (-t.ant * 0.15 - (t.moving ? t.facing * 0.2 : 0) - t.recoil * 0.3) * 0.5;
+    t.moving = false;
     if (!t.alive) continue;
 
     if (t.state === 'buried') {
@@ -291,7 +297,7 @@ function stepTanks(w: World): void {
       continue;
     }
 
-    const g = tankGround(w, t.x, t.y);
+    const g = tankRests(w, t.x, t.y);
     if (g && t.vy >= 0) {
       t.grounded = true;
       t.vy = 0;
@@ -310,7 +316,7 @@ function stepTanks(w: World): void {
       const steps = Math.max(1, Math.ceil(Math.abs(t.vy)));
       for (let k = 0; k < steps; k++) {
         const ny = t.y + t.vy / steps;
-        if (t.vy > 0 && tankGround(w, t.x, ny)) {
+        if (t.vy > 0 && tankRests(w, t.x, ny)) {
           t.y = Math.floor(ny);
           let kk = 0;
           while (tankBodyHits(w, t.x, t.y) && kk++ < 6) t.y--;
@@ -347,6 +353,15 @@ function tankBodyHits(w: World, x: number, y: number): boolean {
     for (const oy of [-13, -7, -1]) if (solid(w.terrain, x + ox, y + oy)) return true;
   }
   return false;
+}
+
+/**
+ * O tanque esta apoiado: no chao embaixo dele ou, numa cratera estreita, pelo
+ * casco encostado nas paredes (antes ficava subindo e caindo 1 px para sempre
+ * e a vez so passava no limite de 25 s).
+ */
+function tankRests(w: World, x: number, y: number): boolean {
+  return tankGround(w, x, y) || tankBodyHits(w, x, Math.floor(y) + 1);
 }
 
 function tankGround(w: World, x: number, y: number): boolean {
@@ -554,6 +569,10 @@ function openCrate(w: World, c: Crate, u: Unit): void {
     const n = hasDoctrine(w, u.team, 'semcura') ? 15 : 30;
     heal(w, u, n);
     emit(w, { kind: 'banner', text: `CURATIVO! +${n}` });
+  } else if (c.type === 'rope') {
+    tieRope(w);
+  } else if (c.type === 'jetpart') {
+    addJetPart(w, u.team);
   } else if (c.type === 'parts') {
     inv.parts++;
     emit(w, { kind: 'banner', text: 'PEÇAS DE MONTAR! 🔧 +1' });
@@ -718,8 +737,9 @@ function stepProjectiles(w: World): void {
       continue;
     }
     const role = ROLES[p.src.role as keyof typeof ROLES] ?? undefined;
-    const boomId = role?.boom ?? (p.type === 'tshell' ? 'tshell' : 'grenade');
+    const boomId = p.jet ? 'jet' : (role?.boom ?? (p.type === 'tshell' ? 'tshell' : 'grenade'));
     explode(w, p.x, p.y, boomId, p.src);
+    jetBlast(w, p.x, p.y, BOOMS[boomId].r);
   }
 }
 
@@ -1306,6 +1326,7 @@ export function fire(w: World): void {
   w.fireT = 0;
   w.settle = 0;
   w.retreat = !isCpu(w, u.team) && !ROLES[u.role].vehicle && u.inTank < 0 ? RETREAT_FRAMES : 0;
+  w.retreatIdle = 0;
 
   const rng = new Rng(w.rngState.seed);
   const jit = w.shakenAim ? rng.range(-SHAKEN_JITTER, SHAKEN_JITTER) : 0;
@@ -1498,18 +1519,25 @@ export function build(w: World, u: Unit): boolean {
   return true;
 }
 
+/** Parado este tempo no tempo de fuga, a fuga acaba. */
+const RETREAT_IDLE_FRAMES = 45;
+
 /* -------------------------------------------------------------- fase fire    */
 
 function stepFire(w: World, input: FrameInput): void {
   w.fireT++;
 
-  // tempo de fuga: o jogador ainda anda depois de atirar
+  // tempo de fuga: o jogador ainda anda depois de atirar. Se ele ficar
+  // parado, a fuga acaba antes (nao precisa esperar os 2,5 s inteiros).
   if (w.retreat > 0) {
     w.retreat--;
     if (!isCpu(w, w.cur)) retreatMove(w, input);
+    const idle = !input.left && !input.right && !input.jump;
+    w.retreatIdle = idle ? (w.retreatIdle ?? 0) + 1 : 0;
+    if (w.retreatIdle >= RETREAT_IDLE_FRAMES) w.retreat = 0;
   }
 
-  if (settled(w)) {
+  if (settled(w) && !jetBusy(w)) {
     w.settle++;
     if (w.settle >= SETTLE_FRAMES) {
       resetPlanner();
@@ -1591,6 +1619,14 @@ function stepAi(w: World): void {
     if (done && A.t > AI_WEIGHTS.thinkFrames) {
       A.plan = planner.result();
       planner = null;
+      if (jetReady(w, w.cur)) {
+        const jt = jetTarget(w, w.cur);
+        if (jt.value >= JET_AI_MIN && (!A.plan || jt.value >= A.plan.score)) {
+          launchJet(w);
+          A.stage = 'done';
+          return;
+        }
+      }
       if (!A.plan) {
         emit(w, { kind: 'banner', text: 'CPU PASSOU A VEZ' });
         endShot(w);
@@ -1794,7 +1830,9 @@ function applyCommands(w: World, input: FrameInput): void {
       emit(w, { kind: 'sfx', name: 'sel' });
     }
   }
-  if (input.call >= 0 && w.phase === 'aim') {
+  if (input.call === JET_CALL) {
+    launchJet(w);
+  } else if (input.call >= 0 && w.phase === 'aim') {
     const role = ROLE_ORDER[input.call];
     if (w.teams[w.cur].inv.para <= 0) emit(w, { kind: 'banner', text: 'SEM REFORÇO NA MOCHILA: PEGUE UM RÁDIO 📻' });
     else if (role) dropReinforcement(w, w.cur, role);
@@ -2091,6 +2129,8 @@ function stepPlanes(w: World): void {
         u.vy = 0.2;
         w.units.push(u);
         emit(w, { kind: 'banner', text: 'PARAQUEDISTA LANÇADO!' });
+      } else if (d.kind === 'vest') {
+        spawnVest(w, pl.x, 22);
       } else if (d.kind === 'crate') {
         w.crates.push({ x: pl.x, y: 22, vx: 0, vy: 0.2, type: d.type, para: true, alive: true, team: d.team });
       } else {

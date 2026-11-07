@@ -1,111 +1,18 @@
 /**
- * Monta um nivel a partir de um MapDef declarativo (data/maps.ts).
+ * Cria o mundo de uma partida: terreno do mapa (mvpLevels), soldados nas
+ * posicoes do MapDef, antiaerea, veiculos, objetos e estado inicial.
  * Especificacao secao 5.
  */
 
 import { WORLD_H, WORLD_W, UNIT_HP, PARA_HP, UNIT_HW, UNIT_HH, WALK_SPEED, WALK_STEP, GENERAL_HP, FUEL, TURN_FRAMES, WATER_START } from '../data/constants';
 import { AIR, DIRT, GRASS, SAND } from '../data/materials';
-import { MAPS, PROPS, STRUCTURES, type MapDef, type MapId } from '../data/maps';
+import { MAPS, PROPS, STRUCTURES } from '../data/maps';
 import { NAMES, ROLES, type RoleId } from '../data/roles';
 import { doctrinesFor } from '../data/doctrines';
-import {
-  createTerrain,
-  digPond,
-  fillHeights,
-  foxhole,
-  groundAt,
-  markDirty,
-  rect,
-  surfaceAt,
-} from './terrain';
+import { groundAt, markDirty, surfaceAt } from './terrain';
 import { Rng } from './rng';
 import { buildMvpLevel } from './mvpLevels';
 import type { MatchConfig, TeamId, Unit, World } from './types';
-
-/** Campo de alturas de um mapa, antes dos blocos e cavidades. */
-function heightField(def: MapDef): number[] {
-  const h: number[] = new Array<number>(WORLD_W);
-  const stepAt = (x: number): number => {
-    let y = def.base;
-    if (!def.steps) return y;
-    for (const [sx, sy] of def.steps) if (x >= sx) y = sy;
-    return y;
-  };
-
-  for (let x = 0; x < WORLD_W; x++) {
-    let y: number;
-    if (def.steps) {
-      y = stepAt(x);
-      const blend = def.stepBlend ?? 8;
-      for (const [sx] of def.steps) {
-        const d = x - sx;
-        if (d >= 0 && d < blend) {
-          const prev = stepAt(sx - 1);
-          y = prev + (y - prev) * (d / blend);
-        }
-      }
-    } else {
-      y = def.base;
-      for (const s of def.sines) y += s.amp * Math.sin(x * s.freq + s.phase);
-    }
-    for (const b of def.bumps) y -= b.h * Math.exp(-Math.pow((x - b.x) / b.w, 2));
-    if (x < def.cliff) y += (def.cliff - x) * def.cliffSlope;
-    if (x > WORLD_W - def.cliff) y += (x - (WORLD_W - def.cliff)) * def.cliffSlope;
-    h[x] = y;
-  }
-
-  // zonas planas (chao dos bunkers), com transicao nas bordas
-  for (const f of def.flats) {
-    const hb = h[f.from] ?? def.base;
-    for (let x = f.x0; x <= f.x1; x++) if (x >= 0 && x < WORLD_W) h[x] = hb;
-    for (let k = 1; k <= f.blend; k++) {
-      const a = f.x0 - k;
-      const b = f.x1 + k;
-      if (a >= 0) h[a] = (h[a] ?? hb) + (hb - (h[a] ?? hb)) * (1 - k / (f.blend + 1));
-      if (b < WORLD_W) h[b] = (h[b] ?? hb) + (hb - (h[b] ?? hb)) * (1 - k / (f.blend + 1));
-    }
-  }
-
-  for (const f of def.foxholes) foxhole(h, f.x, f.dir);
-  return h;
-}
-
-/** Monta o terreno de um mapa e devolve o bitmap e as lagoas. */
-export function buildLevel(def: MapDef): { terrain: Uint8Array; ponds: World['ponds'] } {
-  const terrain = createTerrain();
-  const h = heightField(def);
-  const ponds: World['ponds'] = [];
-  for (const [x0, x1] of def.ponds) ponds.push(digPond(h, x0, x1));
-  fillHeights(terrain, h);
-
-  for (const b of def.blocks) {
-    const ax = b.anchorX ?? b.x0;
-    if (b.anchor === 'abs' || b.anchor === undefined) {
-      rect(terrain, b.x0, b.x1, b.y0, b.y1, b.mat, b.onlyAir ?? false);
-    } else if (b.anchor === 'fill') {
-      // pilar: de y0 absoluto ate o chao daquele x
-      const base = Math.round(h[ax] ?? WORLD_H);
-      rect(terrain, b.x0, b.x1, b.y0, base, b.mat, b.onlyAir ?? false);
-      rect(terrain, b.x0, b.x1, b.y0, b.y0 + 2, 2, false);
-    } else {
-      const base = b.anchor === 'ground' ? groundAt(terrain, ax) : surfaceAt(terrain, ax);
-      rect(terrain, b.x0, b.x1, base + b.y0, base + b.y1, b.mat, b.onlyAir ?? false);
-    }
-  }
-
-  // cavidades dos tanques enterrados
-  for (const c of def.cavities) {
-    const top = surfaceAt(terrain, c.at);
-    for (let x = c.x0; x <= c.x1; x++) {
-      for (let y = top + c.top; y <= top + c.bottom; y++) {
-        if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) continue;
-        terrain[y * WORLD_W + x] = AIR;
-      }
-    }
-  }
-
-  return { terrain, ponds };
-}
 
 /** Cria uma unidade pronta para entrar no mundo. */
 export function makeUnit(
@@ -358,6 +265,10 @@ export function createWorld(cfg: MatchConfig): World {
     windVis: 0,
     water: WATER_START,
     suddenDeath: false,
+    carrier: def.carrier ?? false,
+    jet: null,
+    vestOn: cfg.vest ?? false,
+    vest: null,
     weather: finalWeather,
     mode: cfg.mode,
     matchKind: cfg.kind,
@@ -396,11 +307,6 @@ export function createWorld(cfg: MatchConfig): World {
 
 /** Terra, exportada para quem monta blocos de nivel. */
 export { DIRT };
-
-/** Mapas por id, reexportado para conveniencia. */
-export function mapDef(id: MapId): MapDef {
-  return MAPS[id];
-}
 
 /**
  * Lugar do submarino enterrado de um lado: terra firme e longe da agua, entre

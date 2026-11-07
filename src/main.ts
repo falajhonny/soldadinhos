@@ -4,6 +4,7 @@
  */
 
 
+import { JET_CALL, jetReady } from './core/carrier';
 import { ROLES, ROLE_ORDER, type RoleId } from './data/roles';
 import { Rng } from './core/rng';
 import { createWorld, makeUnit } from './core/levels';
@@ -102,14 +103,21 @@ class App {
     this.controls.attach(root);
     this.hud.onCardClick((uid) => this.selectUnit(uid));
 
-    // o contexto de audio so nasce no primeiro gesto
+    // o audio so nasce num gesto. No iPhone o gesto valido e o touchend/click
+    // (pointerdown nao conta) e o contexto volta a suspender ao sair do app,
+    // entao todo gesto confere de novo (barato quando ja esta tocando).
     const unlock = (): void => {
-      this.audio.unlock();
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
+      if (!this.audio.running) this.audio.unlock();
+      this.music.kick();
     };
-    window.addEventListener('pointerdown', unlock);
-    window.addEventListener('keydown', unlock);
+    for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(ev, unlock, { passive: true });
+    }
+    // app em segundo plano: a musica gravada para; ao voltar, retoma
+    document.addEventListener('visibilitychange', () => {
+      this.music.hidden(document.hidden);
+      if (!document.hidden) this.audio.unlock();
+    });
 
     // START abre a pausa
     window.addEventListener('keydown', (e) => {
@@ -268,7 +276,8 @@ class App {
     const mine = this.net ? w.cur === this.net.team : w.matchKind === 'hot' || w.cur === 0;
     if (!mine) return;
     const inv = w.teams[w.cur].inv;
-    if (inv.para <= 0) {
+    const jet = jetReady(w, w.cur);
+    if (inv.para <= 0 && !jet) {
       this.audio.play('blip');
       this.hud.pushBanner('SEM REFORÇO: PEGUE UM RÁDIO 📻');
       return;
@@ -278,7 +287,18 @@ class App {
     this.controls.releaseAll();
     this.audio.play('sel');
     this.pauseBox.show([
-      ...ROLE_ORDER.map((r, i) => ({
+      ...(jet
+        ? [
+            {
+              label: () => '✈ DECOLAR O CAÇA (míssil poderoso)',
+              act: () => {
+                this.pauseBox.close();
+                this.controls.callRole(JET_CALL);
+              },
+            },
+          ]
+        : []),
+      ...(inv.para > 0 ? ROLE_ORDER : []).map((r, i) => ({
         label: () => `🪂 ${ROLES[r].icon} ${ROLES[r].nome.toUpperCase()}`,
         act: () => {
           this.pauseBox.close();
@@ -317,7 +337,7 @@ class App {
   async run(): Promise<void> {
     if (!this.introShown) {
       this.introShown = true;
-      await playIntro();
+      await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });
     }
     for (;;) {
       this.mapId = 'quintal';
@@ -340,6 +360,7 @@ class App {
         mode: this.saveData.options.mode,
         weather: this.saveData.options.weather,
         difficulty: this.saveData.options.difficulty,
+        vest: this.saveData.options.vest,
       };
 
       let cfg: MatchConfig;
@@ -503,6 +524,7 @@ class App {
     this.saveData.options.mode = o.mode;
     this.saveData.options.weather = o.weather;
     this.saveData.options.difficulty = o.difficulty;
+    this.saveData.options.vest = o.vest;
     save(this.saveData);
   }
 
@@ -667,6 +689,7 @@ class App {
       mode: this.saveData.options.mode,
       weather: this.saveData.options.weather,
       difficulty: this.saveData.options.difficulty,
+      vest: this.saveData.options.vest,
     };
 
     if (how === 'host') {

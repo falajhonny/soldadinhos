@@ -126,14 +126,16 @@ describe('planejador', () => {
     const w = world(2024);
     const planner = new Planner(w, 1);
     let worst = 0;
-    for (let i = 0; i < 2000; i++) {
+    let done = false;
+    for (let i = 0; i < 2000 && !done; i++) {
       const t0 = performance.now();
-      const done = planner.step(6);
+      done = planner.step(6);
       worst = Math.max(worst, performance.now() - t0);
-      if (done) break;
     }
-    // folga generosa: o importante e nao gastar o segundo inteiro num quadro
-    expect(worst).toBeLessThan(60);
+    expect(done).toBe(true);
+    // folga generosa: o importante e nao gastar o segundo inteiro num quadro.
+    // Medindo cobertura o codigo instrumentado e disputado nao mede tempo real.
+    if (!process.env.COVERAGE) expect(worst).toBeLessThan(60);
   }, 60_000);
 
   it('sem inimigo vivo nao ha plano', () => {
@@ -191,7 +193,7 @@ describe('partida completa', () => {
       expect(w.result).not.toBeNull();
       expect(frames).toBeLessThan(LIMIT);
     }
-  }, 300_000); // simula 12 min de jogo x 3 dificuldades; a margem absorve
+  }, process.env.COVERAGE ? 1_200_000 : 300_000); // simula 12 min de jogo x 3 dificuldades; a margem absorve
   // a variacao real de maquina observada neste ambiente (38 a 97s so nesta
   // suite, antes de qualquer mudanca de codigo)
 });

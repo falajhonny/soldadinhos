@@ -84,6 +84,8 @@ export interface Unit {
   lastHit: { team: TeamId; role: string; turnN: number } | null;
   /** General do modo Proteja o General. */
   vip: boolean;
+  /** Vestindo o colete salva-vidas (nao se afoga). */
+  vest?: boolean;
   /** Projeto selecionado do engenheiro. */
   bp: number;
   /** Dano total causado nesta partida, para o XP. */
@@ -113,6 +115,8 @@ export interface Unit {
   spin: number;
   /** Quadros ate o pulinho da comemoracao (MVP setTimeout em cheer). */
   jumpIn: number;
+  /** No ar so pelo pulinho da comemoracao (nao segura a troca de vez). */
+  cheerHop?: boolean;
   /** Lugar onde a mao da crianca poe o soldado na montagem. */
   slotX: number;
   slotY: number;
@@ -146,6 +150,8 @@ export interface Projectile {
   lockT?: number;
   /** Velocidade do ultimo quique neste quadro (MVP p.hit). */
   hit?: number;
+  /** Missil do caca do porta-avioes (explosao mais forte). */
+  jet?: boolean;
 }
 
 export interface Tank {
@@ -224,7 +230,7 @@ export interface Fire {
 }
 
 /** Tipos de caixa de paraquedas (MVP randomCrateType). */
-export type CrateType = 'med' | 'ammo' | 'gold' | 'para' | 'parts' | 'trap' | 'radio';
+export type CrateType = 'med' | 'ammo' | 'gold' | 'para' | 'parts' | 'trap' | 'radio' | 'rope' | 'jetpart';
 
 /** Caixa largada pelo aviao. */
 export interface Crate {
@@ -285,13 +291,29 @@ export interface Pond {
   x0: number;
   x1: number;
   level: number;
+  /** Piscina funda: agua tambem embaixo do que boia (casco do porta-avioes). */
+  deep?: boolean;
 }
 
 /** Entrega que um aviao solta ao passar por um x: um paraquedista ou pecas. */
 export type PlaneDrop =
   | { kind: 'trooper'; x: number; team: TeamId; role: RoleId; done: boolean }
   | { kind: 'parts'; x: number; team: TeamId; amount: number; done: boolean }
-  | { kind: 'crate'; x: number; type: CrateType; done: boolean; team?: TeamId };
+  | { kind: 'crate'; x: number; type: CrateType; done: boolean; team?: TeamId }
+  | { kind: 'vest'; x: number; done: boolean };
+
+/** Colete salva-vidas da morte subita. */
+export interface Vest {
+  x: number;
+  y: number;
+  vy: number;
+  /** Descendo de paraquedas. */
+  para: boolean;
+  /** Id de quem veste, ou -1 (no chao). */
+  holder: number;
+  /** Vezes que quem veste ainda precisa aguentar. */
+  left: number;
+}
 
 /** Aviao de suprimentos cruzando o ceu. */
 export interface Plane {
@@ -396,6 +418,24 @@ export interface TeamState {
   lastDocs: DoctrineId[];
   /** Pontos no Rei da Lata. */
   score: number;
+  /** Porta-avioes: pecas do caca juntadas (5 monta). */
+  jetParts?: number;
+  /** O caca esta voando; pousa no comeco da proxima vez do time. */
+  jetAway?: boolean;
+  /** Vezes do time reabastecendo antes de poder voar de novo. */
+  jetCool?: number;
+}
+
+/** Caca do porta-avioes em voo. */
+export interface JetFlight {
+  team: TeamId;
+  x: number;
+  y: number;
+  vx: number;
+  dir: 1 | -1;
+  /** x onde solta o missil. */
+  tx: number;
+  dropped: boolean;
 }
 
 /** Acumulador do turno, para os anuncios de estrago. */
@@ -478,6 +518,8 @@ export interface MatchConfig {
   difficulty: 0 | 1 | 2;
   squads: readonly [readonly RoleId[], readonly RoleId[]];
   seed: number;
+  /** Colete salva-vidas na morte subita (padrao: desligado). */
+  vest?: boolean;
 }
 
 /** Estado completo do jogo. Serializar isto salva a partida. */
@@ -524,6 +566,8 @@ export interface World {
   fired: boolean;
   /** Quadros restantes do tempo de fuga. */
   retreat: number;
+  /** Quadros seguidos sem se mexer durante o tempo de fuga. */
+  retreatIdle?: number;
   /** Contador da fase fire. */
   fireT: number;
   /** Quadros assentados seguidos. */
@@ -535,6 +579,12 @@ export interface World {
   windVis: number;
   water: number;
   suddenDeath: boolean;
+  /** Mapa porta-avioes (pecas do caca e corda). */
+  carrier?: boolean;
+  jet?: JetFlight | null;
+  /** O colete salva-vidas cai na morte subita. */
+  vestOn?: boolean;
+  vest?: Vest | null;
   weather: Weather;
   mode: GameMode;
   matchKind: MatchKind;

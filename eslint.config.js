@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'android/**', 'ios/**', 'shots/**', 'test-results/**', 'playwright-report/**', '_legacy/**', 'scripts/**'],
+    ignores: ['dist/**', 'node_modules/**', 'android/**', 'ios/**', 'shots/**', 'test-results/**', 'playwright-report/**', 'coverage/**', '_legacy/**', 'scripts/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,

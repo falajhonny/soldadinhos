@@ -48,6 +48,8 @@ export interface SaveData {
     map: MapId;
     mode: GameMode;
     weather: Weather | 'aleatorio';
+    /** Colete salva-vidas na morte subita. */
+    vest: boolean;
   };
 }
 
@@ -67,6 +69,7 @@ export function emptySave(): SaveData {
       map: 'quintal',
       mode: 'mata',
       weather: 'aleatorio',
+      vest: true,
     },
   };
 }

@@ -16,8 +16,9 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 69 passando |
-| Smoke test (Playwright) | 3 passando, 10 turnos sem erro de console |
+| Testes de núcleo (Vitest) | 220 passando, incluindo partidas completas em todos os mapas e modos |
+| Cobertura do núcleo (`src/core`) | 98,7% instruções, 96,1% desvios, 100% funções, 99,4% linhas |
+| Navegador (Playwright) | 7 passando: partida de 10 turnos, abertura, colete, Porta-aviões e música |
 | Typecheck e lint | limpos |
 | Bundle | 115 kB do jogo + 1,39 MB de Phaser (372 kB gzip) |
 
@@ -34,7 +35,8 @@ Outros comandos:
 npm run build      # typecheck + build de produção em dist/
 npm run preview    # serve o build
 npm test           # testes do núcleo (Vitest)
-npm run test:e2e   # smoke test de partida (Playwright)
+npm run coverage   # testes do núcleo com cobertura (relatório em coverage/)
+npm run test:e2e   # testes de navegador (Playwright)
 npm run lint       # ESLint com regras que usam tipos
 npm run format     # Prettier
 node scripts/make-icons.mjs   # regera os ícones do PWA
@@ -98,7 +100,7 @@ src/
 ├─ data/      todos os números da especificação, tipados
 ├─ render/    cenas Phaser, sprites procedurais, partículas, cenário
 ├─ ui/        menus FireRed, HUD, controles GBA
-├─ audio/     efeitos sintetizados e sequenciador chiptune
+├─ audio/     efeitos sintetizados, trilhas gravadas (public/music) e sequenciador
 ├─ i18n/      pt-BR.json
 └─ save/      localStorage com versão de schema
 ```

@@ -5,7 +5,8 @@
  */
 
 import { WORLD_H as H, WORLD_W as W } from '../data/constants';
-import { AIR, BRICK, DIRT, GRASS, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, DIRT, GRASS, HULL, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { CARRIER } from '../data/carrier';
 import type { MapId } from '../data/maps';
 import type { Pond } from './types';
 
@@ -14,22 +15,27 @@ interface Built {
   ponds: Pond[];
 }
 
-class Builder {
+/** Altura em x (fora da faixa: o fundo do mundo). */
+export function hAt(h: readonly number[], x: number, def = H): number {
+  return h[x] ?? def;
+}
+
+export class Builder {
   readonly terr = new Uint8Array(W * H);
   readonly ponds: Pond[] = [];
 
   fillHeights(h: number[]): void {
     for (let x = 0; x < W; x++) {
-      const hh = Math.round(h[x] ?? H);
+      const hh = Math.round(hAt(h, x));
       for (let y = Math.max(0, hh); y < H; y++) this.terr[y * W + x] = y < hh + 3 ? GRASS : DIRT;
     }
   }
 
   digPond(h: number[], x0: number, x1: number): void {
-    const rim = Math.round(Math.max(h[x0 - 3] ?? 0, h[x1 + 3] ?? 0, h[x0] ?? 0, h[x1] ?? 0));
+    const rim = Math.round(Math.max(hAt(h, x0 - 3, 0), hAt(h, x1 + 3, 0), hAt(h, x0, 0), hAt(h, x1, 0)));
     for (let x = x0 - 2; x <= x1 + 2; x++) {
       const k = Math.min(x - x0 + 2, x1 + 2 - x) / 5;
-      h[x] = Math.max(h[x] ?? 0, rim + Math.min(1, Math.max(0, k)) * 16);
+      h[x] = Math.max(hAt(h, x, 0), rim + Math.min(1, Math.max(0, k)) * 16);
     }
     this.ponds.push({ x0: x0 - 1, x1: x1 + 1, level: rim + 3 });
   }
@@ -67,10 +73,10 @@ class Builder {
 }
 
 function foxhole(h: number[], x: number, dir: number): void {
-  for (let dx = -7; dx <= 7; dx++) h[x + dx] = (h[x + dx] ?? 0) + 6 * (1 - (dx * dx) / 56);
+  for (let dx = -7; dx <= 7; dx++) h[x + dx] = hAt(h, x + dx, 0) + 6 * (1 - (dx * dx) / 56);
   for (let k = 7; k <= 13; k++) {
     const t = (k - 7) / 6;
-    h[x + dir * k] = (h[x + dir * k] ?? 0) - 5 * Math.sin(t * Math.PI);
+    h[x + dir * k] = hAt(h, x + dir * k, 0) - 5 * Math.sin(t * Math.PI);
   }
 }
 
@@ -86,10 +92,10 @@ function themeHeights(fn: (x: number) => number): number[] {
 }
 
 function flatBunkerZone(h: number[]): number {
-  const hb = h[368] ?? 0;
+  const hb = hAt(h, 368, 0);
   for (let x = 330; x <= 402; x++) h[x] = hb;
-  for (let x = 322; x < 330; x++) h[x] = (h[x] ?? 0) + (hb - (h[x] ?? 0)) * (x - 321) / 9;
-  for (let x = 403; x < 412; x++) h[x] = hb + ((h[x] ?? 0) - hb) * (x - 402) / 10;
+  for (let x = 322; x < 330; x++) h[x] = hAt(h, x, 0) + (hb - hAt(h, x, 0)) * (x - 321) / 9;
+  for (let x = 403; x < 412; x++) h[x] = hb + (hAt(h, x, 0) - hb) * (x - 402) / 10;
   return Math.round(hb);
 }
 
@@ -109,15 +115,15 @@ function buildSkirmish(b: Builder): void {
     h[x] = y;
   }
   // zonas planas dos bunkers
-  const hg = h[140] ?? 0;
+  const hg = hAt(h, 140, 0);
   for (let x = 114; x <= 166; x++) h[x] = hg;
-  const ht = h[372] ?? 0;
+  const ht = hAt(h, 372, 0);
   for (let x = 346; x <= 398; x++) h[x] = ht;
   for (let k = 1; k < 6; k++) {
-    h[114 - k] = (h[114 - k] ?? 0) + (hg - (h[114 - k] ?? 0)) * (1 - k / 6);
-    h[166 + k] = (h[166 + k] ?? 0) + (hg - (h[166 + k] ?? 0)) * (1 - k / 6);
-    h[346 - k] = (h[346 - k] ?? 0) + (ht - (h[346 - k] ?? 0)) * (1 - k / 6);
-    h[398 + k] = (h[398 + k] ?? 0) + (ht - (h[398 + k] ?? 0)) * (1 - k / 6);
+    h[114 - k] = hAt(h, 114 - k, 0) + (hg - hAt(h, 114 - k, 0)) * (1 - k / 6);
+    h[166 + k] = hAt(h, 166 + k, 0) + (hg - hAt(h, 166 + k, 0)) * (1 - k / 6);
+    h[346 - k] = hAt(h, 346 - k, 0) + (ht - hAt(h, 346 - k, 0)) * (1 - k / 6);
+    h[398 + k] = hAt(h, 398 + k, 0) + (ht - hAt(h, 398 + k, 0)) * (1 - k / 6);
   }
   foxhole(h, 96, 1);
   foxhole(h, 186, 1);
@@ -151,11 +157,11 @@ function buildBoss1(b: Builder): void {
     if (x > W - 10) y += (x - (W - 10)) * 9;
     h[x] = y;
   }
-  const hb = h[410] ?? 0;
+  const hb = hAt(h, 410, 0);
   for (let x = 362; x <= 458; x++) h[x] = hb;
   b.digPond(h, 288, 316);
   b.fillHeights(h);
-  const base = Math.round(h[251] ?? 0);
+  const base = Math.round(hAt(h, 251, 0));
   b.rect(240, 262, 108, base, DIRT);
   b.rect(240, 262, 108, 110, GRASS);
   b.rect(226, 239, 130, base, DIRT);
@@ -212,7 +218,7 @@ function buildKitchen(b: Builder): void {
   b.digPond(h, 180, 204);
   b.fillHeights(h);
   b.rect(0, W - 1, 198, H - 1, TILE);
-  const s = Math.round(h[368] ?? 0);
+  const s = Math.round(hAt(h, 368, 0));
   b.rect(338, 342, s - 25, s + 3, STEEL);
   b.rect(338, 394, s - 25, s - 22, STEEL);
   const gS = b.surfaceAt(176);
@@ -240,12 +246,41 @@ function buildBedroom(b: Builder): void {
   b.rect(281, 290, b.surfaceAt(285) - 24, b.surfaceAt(285) + 2, BRICK);
 }
 
+/**
+ * Porta-avioes: piscina de fundo azulejado com dois porta-avioes de plastico,
+ * proa contra proa, e agua no meio.
+ */
+function buildCarrier(b: Builder): void {
+  const C = CARRIER;
+  b.rect(0, W - 1, C.floor, H - 1, TILE);
+  b.ponds.push({ x0: 0, x1: W - 1, level: C.sea, deep: true });
+  C.hulls.forEach(([x0, x1], team) => {
+    const bow = team === 0 ? x1 : x0;
+    const stern = team === 0 ? x0 : x1;
+    for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) {
+      // proa afinando por baixo; popa reta com um chanfro
+      const fromBow = Math.abs(bow - x);
+      const fromStern = Math.abs(x - stern);
+      let keel: number = C.keel;
+      if (fromBow < 30) keel = Math.round(C.deck + 6 + ((C.keel - C.deck - 6) * fromBow) / 30);
+      if (fromStern < 6) keel = Math.min(keel, C.keel - (6 - fromStern) * 2);
+      b.rect(x, x, C.deck, keel, HULL);
+    }
+  });
+  for (const [x0, x1, hgt] of C.islands) {
+    b.rect(x0, x1, C.deck - hgt, C.deck - 1, HULL);
+    // mastro de antena
+    b.rect(Math.round((x0 + x1) / 2), Math.round((x0 + x1) / 2) + 1, C.deck - hgt - 8, C.deck - hgt - 1, STEEL);
+  }
+}
+
 const BUILDERS: Record<MapId, (b: Builder) => void> = {
   quintal: buildSkirmish,
   areia: buildSandbox,
   cozinha: buildKitchen,
   quarto: buildBedroom,
   boss1: buildBoss1,
+  porta: buildCarrier,
 };
 
 /** Monta o terreno do mapa exatamente como o MVP. */

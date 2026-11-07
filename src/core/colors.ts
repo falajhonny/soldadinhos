@@ -3,7 +3,8 @@
  * porque os detritos das explosoes e dos tiros usam a cor do chao atingido.
  */
 
-import { BRICK, DIRT, GRASS, SAND, SCORCH, STEEL, TILE, WOOD, type Theme } from '../data/materials';
+import { BRICK, DIRT, GRASS, SAND, SCORCH, STEEL, TILE, WOOD, type Theme, HULL, ROPE } from '../data/materials';
+import { CARRIER } from '../data/carrier';
 import { hash } from './terrain';
 
 export type Rgb3 = [number, number, number];
@@ -88,5 +89,17 @@ export function colorFor(th: Theme, m: number, x: number, y: number): Rgb3 {
     const v = (n * 16) | 0;
     return [196 + v, 172 + v, 112 + v];
   }
+  if (m === HULL) {
+    // convoo: faixa tracejada branca e amarela; costado cinza com rebites
+    const v = (n * 10) | 0;
+    if (y === CARRIER.deck + 1 && x % 10 < 5) return [236, 236, 228];
+    if (y === CARRIER.deck + 3 && x % 14 < 2) return [240, 200, 60];
+    if (y < CARRIER.deck + 5) return [92 + v, 98 + v, 108 + v];
+    if (y === CARRIER.sea - 1 || y === CARRIER.sea) return [190, 60, 50];
+    if (y > CARRIER.sea) return [160 + v, 60, 52];
+    if (x % 9 === 0 && y % 6 === 2) return [70, 76, 84];
+    return [136 + v, 144 + v, 154 + v];
+  }
+  if (m === ROPE) return (x + y) % 3 === 0 ? [150, 118, 70] : [222, 196, 140];
   return [0, 0, 0];
 }
