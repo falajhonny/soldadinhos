@@ -13,6 +13,8 @@ export interface PauseItem {
 export class PauseBox {
   private readonly el: HTMLElement;
   private items: PauseItem[] = [];
+  /** Texto fixo acima dos itens (dicas do jogo). */
+  private header = '';
   private idx = 0;
   private open = false;
   private readonly cleanup: (() => void)[] = [];
@@ -69,8 +71,9 @@ export class PauseBox {
     return this.open;
   }
 
-  show(items: PauseItem[]): void {
+  show(items: PauseItem[], header = ''): void {
     this.items = items;
+    this.header = header;
     this.idx = 0;
     this.open = true;
     this.el.style.display = 'block';
@@ -79,17 +82,23 @@ export class PauseBox {
 
   /** Redesenha (depois de trocar SOM/MUSICA). */
   render(): void {
-    this.el.innerHTML = this.items
-      .map((it, i) => `<div class="${i === this.idx ? 'cur' : ''}" data-i="${i}">${it.label()}</div>`)
-      .join('');
-    this.el.querySelectorAll<HTMLElement>('div').forEach((d) => {
+    this.el.innerHTML =
+      (this.header ? `<section class="tips">${this.header}</section>` : '') +
+      this.items
+        .map(
+          (it, i) =>
+            `<div class="${i === this.idx ? 'cur' : ''}" data-i="${i}">${it.label()}</div>`,
+        )
+        .join('');
+    this.el.querySelectorAll<HTMLElement>(':scope > div').forEach((d) => {
       d.onpointerdown = (e): void => {
         e.stopPropagation();
         this.idx = Number(d.dataset.i);
         this.choose();
       };
     });
-    this.el.querySelector<HTMLElement>('div.cur')?.scrollIntoView({ block: 'nearest' });
+    if (this.header) this.el.scrollTop = 0;
+    else this.el.querySelector<HTMLElement>('div.cur')?.scrollIntoView({ block: 'nearest' });
   }
 
   close(): void {

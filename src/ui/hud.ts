@@ -239,6 +239,11 @@ export class Hud {
     }
   }
 
+  /** Ajuda do soldado e doutrinas, para as dicas da pausa. */
+  tipsHtml(): string {
+    return [this.lastInfo, this.lastDocs].filter((s) => s !== '').join('<br><br>');
+  }
+
   /** Clique num cartao troca o soldado ativo. */
   onCardClick(handler: (uid: number) => void): void {
     this.cards.addEventListener('click', (e) => {

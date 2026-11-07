@@ -13,7 +13,7 @@ import { emptyInput, type TeamId } from './core/types';
 import { MAPS, SKIRMISH_MAPS, type MapId } from './data/maps';
 import { Lockstep } from './net/lockstep';
 import { hostRoom, joinRoom, type NetLink } from './net/room';
-import { PauseBox } from './ui/pauseBox';
+import { PauseBox, type PauseItem } from './ui/pauseBox';
 
 import type { FrameInput, GameMode, MatchConfig, MatchKind, Weather, World } from './core/types';
 import { createMvpView, type MvpView } from './render/mvp/MvpView';
@@ -175,8 +175,12 @@ class App {
     this.audio.play('sel');
     const onOff = (v: boolean): string => (v ? 'ON' : 'OFF');
     const myTurn = (): boolean => (this.net ? w.cur === this.net.team : w.matchKind === 'hot' || w.cur === 0);
-    this.pauseBox.show([
+    const items: PauseItem[] = [
       { label: () => 'CONTINUAR', act: () => this.pauseBox.close() },
+      {
+        label: () => 'DICAS DO JOGO',
+        act: () => this.pauseBox.show([{ label: () => '◀ VOLTAR', act: () => this.pauseBox.show(items) }], this.tipsHtml()),
+      },
       {
         label: () => 'PASSAR A VEZ',
         act: () => {
@@ -221,7 +225,40 @@ class App {
           this.abortMatch?.();
         },
       },
-    ]);
+    ];
+    this.pauseBox.show(items);
+  }
+
+  /** Dicas da pausa: ajuda do soldado da vez, doutrinas e regras gerais. */
+  private tipsHtml(): string {
+    // as cores do painel (claras, sobre fundo roxo) somem na caixa branca
+    const dark: Record<string, string> = {
+      '#fff': '#202020',
+      '#9f9': '#1f7a1f',
+      '#ff9a8a': '#b02818',
+      '#ffe060': '#8a6000',
+      '#ff9050': '#b04010',
+      '#ffb070': '#b04010',
+      '#ff8080': '#b02818',
+    };
+    const now = this.hud.tipsHtml().replace(/color:(#[0-9a-f]{3,6})/gi, (m, c: string) => {
+      const d = dark[c.toLowerCase()];
+      return d ? `color:${d}` : m;
+    });
+    const gerais = [
+      'Segure A para carregar a força do tiro; solte para atirar.',
+      'Depois de atirar, ainda dá para fugir andando um pouquinho.',
+      '📻 Rádio de paraquedas: da rodada 4 em diante, L abre a mochila e você escolhe o soldado do reforço.',
+      '🚢 Seu submarino está enterrado no seu lado (periscópio piscando). Exploda a terra em cima, entre andando por cima e dispare 3 mísseis que a antiaérea não pega.',
+      '🪖 Tanque enterrado ou quebrado: cave com explosões ou conserte com o engenheiro (R).',
+      '🛢 A lata esconde um soldado: imune e cura 10 por turno.',
+      'Toque num cartão (ou teclas 1–8) para trocar de soldado. SELECT passa para o próximo.',
+    ];
+    return (
+      (now ? `${now}<br><br>` : '') +
+      '<b style="color:#d03030">DICAS</b><br>' +
+      gerais.map((g) => `• ${g}`).join('<br>')
+    );
   }
 
   /** Menu da mochila: escolhe qual soldado o aviao vai soltar. */
