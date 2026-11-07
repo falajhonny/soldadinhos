@@ -119,7 +119,8 @@ Três consequências práticas:
 - **Terreno destrutível por região suja.** O núcleo marca o retângulo alterado em `world.dirty`; o
   render repinta só ele com `putData` e sobe só ele para a GPU.
 - **Pixel art sem arquivo de imagem.** Cada soldado é desenhado pixel a pixel num canvas 40x40, com
-  as paletas da especificação. O ícone do PWA também é gerado por código.
+  as paletas da especificação. O favicon e os ícones do PWA também são gerados por código
+  (`node scripts/make-icons.mjs`).
 
 ## Campanha, mesa de jantar e álbum
 
