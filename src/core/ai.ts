@@ -7,6 +7,7 @@
  */
 
 import { AI_WEIGHTS, DIFFICULTIES } from '../data/difficulty';
+import { G, JUMP_VX, JUMP_VY } from '../data/constants';
 import { BOOMS, type BoomId } from '../data/booms';
 import { BULLETS, FLAMER, MEDKIT, ROLES } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
@@ -75,7 +76,7 @@ export function evalBoom(w: World, team: TeamId, x: number, y: number, boomId: B
     }
   }
 
-  s += digValue(w, team, x, y, def.r);
+  s += digValue(w, team, x, y, def.r) + breachValue(w, team, x, y, def.r);
 
   // sem dano nenhum, prefere cair perto do inimigo mais proximo
   if (s === 0) {
@@ -104,14 +105,29 @@ function digValue(w: World, team: TeamId, x: number, y: number, r: number): numb
   let s = 0;
   for (const t of myBuried(w, team)) {
     if (y > t.y + 2) continue;
-    const reach = r + 28;
-    const d = Math.hypot(t.x - x, t.y - 10 - y);
-    if (d < reach) s += DIG_VALUE * (t.kind === 'sub' ? 1 : 0.8) * (1 - d / reach);
+    const tank = t.kind === 'tank';
+    const reach = tank ? r + 12 : r + 28;
+    const d = Math.hypot(t.x - x, t.y - (tank ? 20 : 10) - y);
+    if (d < reach) s += (tank ? DIG_TANK * tankWant(w, team) : DIG_VALUE) * (1 - d / reach);
   }
   return s;
 }
+/** Parte da explosao que serve ao tanque: cavar ate ele ou abrir o caminho. */
+function tankWorkAt(w: World, team: TeamId, x: number, y: number, r: number): number {
+  let s = breachValue(w, team, x, y, r);
+  for (const t of myBuried(w, team)) {
+    if (t.kind !== 'tank' || y > t.y + 2) continue;
+    const reach = r + 12;
+    const d = Math.hypot(t.x - x, t.y - 20 - y);
+    if (d < reach) s += DIG_TANK * tankWant(w, team) * (1 - d / reach);
+  }
+  return s;
+}
+
 /** Pontos de uma explosao bem em cima do veiculo enterrado. */
 const DIG_VALUE = 16;
+/** Cavar ate o tanque de guerra (vezes a vontade de pegar o tanque). */
+const DIG_TANK = 24;
 
 
 /**
@@ -136,11 +152,101 @@ function enterPlan(
     // ja ao lado, ou uma posicao alcancavel ate a beira (no maximo 40 px) e acima
     const reach = positions.some((p) => Math.abs(p.x - t.x) <= 40 && p.y <= t.y + 4);
     if (!reach && dist > 14) continue;
-    const value = t.kind === 'sub' ? ENTER_SUB + t.ammo * 5 : ENTER_TANK;
+    const value = t.kind === 'sub' ? ENTER_SUB + t.ammo * 5 : ENTER_TANK * tankWant(w, team);
     if (!best || value > best.value) best = { dir: dx === 0 ? 1 : dx > 0 ? 1 : -1, dist: dist + 6, value };
   }
   return best;
 }
+/**
+ * Vantagem do time: (vida dele - vida do inimigo) / vida total, de -1 a 1.
+ */
+export function advantage(w: World, team: TeamId): number {
+  let a = 0;
+  let b = 0;
+  for (const u of w.units) {
+    if (!u.alive) continue;
+    if (u.team === team) a += u.hp;
+    else b += u.hp;
+  }
+  return a + b > 0 ? (a - b) / (a + b) : 0;
+}
+
+/**
+ * Quanto a CPU quer o tanque de guerra: 1 empatado, ate 2,5 na frente (com
+ * vantagem, garantir o tanque fecha a partida).
+ */
+function tankWant(w: World, team: TeamId): number {
+  const adv = advantage(w, team);
+  return adv > 0 ? 1 + Math.min(1, adv * 3) * 1.5 : 1;
+}
+
+/**
+ * Plano de longo prazo com o tanque: andar na direcao dele (tanque pronto e
+ * longe) ou, com o engenheiro, ir ate o tanque quebrado e consertar.
+ */
+function tankPlan(
+  w: World,
+  team: TeamId,
+  u: Unit,
+  positions: Ghost[],
+): { kind: 'enter' | 'repair'; dir: -1 | 0 | 1; dist: number; value: number } | null {
+  let best: { kind: 'enter' | 'repair'; dir: -1 | 0 | 1; dist: number; value: number } | null = null;
+  const want = tankWant(w, team);
+  for (const t of w.tanks) {
+    if (t.kind !== 'tank' || !t.alive || t.driver >= 0) continue;
+    if (t.state === 'broken' && u.role === 'engineer') {
+      // posicao alcancavel ao lado do tanque: anda e conserta
+      const p = positions
+        .filter((q) => Math.abs(q.x - t.x) < 20 && Math.abs(q.y - t.y) < 12)
+        .sort((a, b) => a.d - b.d)[0];
+      if (p) {
+        const value = (REPAIR_TANK + t.fix * 10) * want;
+        if (!best || value > best.value) best = { kind: 'repair', dir: p.dir, dist: p.d, value };
+        continue;
+      }
+    }
+    if (t.state !== 'ok' && !(t.state === 'broken' && u.role === 'engineer')) continue;
+    // longe demais para hoje: chega o mais perto possivel
+    const dir: 1 | -1 = t.x > u.x ? 1 : -1;
+    const far = positions
+      .filter((q) => q.dir === dir && q.d > 0)
+      .sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0];
+    if (!far || Math.abs(far.x - t.x) >= Math.abs(u.x - t.x) - 8) continue;
+    // quem esta mais perto do tanque vai primeiro; quem ja vinha vindo continua
+    const runner = tankRunner && tankRunner.w === w && tankRunner.uid === u.id ? RUNNER_BONUS : 0;
+    const value = APPROACH_TANK * want - Math.abs(far.x - t.x) * 0.05 + runner;
+    if (!best || value > best.value) best = { kind: 'enter', dir, dist: far.d, value };
+  }
+  return best;
+}
+/**
+ * Bonus de um tiro que antes anda para mais perto do tanque livre (pronto, ou
+ * quebrado quando quem anda e o engenheiro). Cresce com a vantagem.
+ */
+function tankPull(w: World, team: TeamId, p: { uid: number; dir: number; dist: number }): number {
+  if (p.dist <= 0) return 0;
+  const u = w.units[p.uid];
+  if (!u || u.inTank >= 0 || ROLES[u.role].vehicle) return 0;
+  let best = 0;
+  for (const t of w.tanks) {
+    if (t.kind !== 'tank' || !t.alive || t.driver >= 0) continue;
+    if (t.state !== 'ok' && !(t.state === 'broken' && u.role === 'engineer')) continue;
+    const gain = Math.abs(u.x - t.x) - Math.abs(u.x + p.dir * p.dist - t.x);
+    if (gain > 0) best = Math.max(best, gain * TANK_PULL * tankWant(w, team));
+  }
+  return best;
+}
+/** Pontos por px que o tiro aproxima o soldado do tanque. */
+const TANK_PULL = 0.08;
+
+/** Soldado que a CPU mandou rumo ao tanque no turno anterior. */
+let tankRunner: { w: World; uid: number } | null = null;
+const RUNNER_BONUS = 20;
+
+/** Valor de andar rumo ao tanque e de consertar (mais 10 por conserto ja feito). */
+const APPROACH_TANK = 28;
+const REPAIR_TANK = 40;
+
 /** Valor de entrar no submarino (mais 5 por missil) e no tanque. */
 const ENTER_SUB = 70;
 const ENTER_TANK = 55;
@@ -209,7 +315,7 @@ export interface Ghost {
  * Posicoes alcancaveis: a atual e, para cada lado, uma a cada 16 px.
  * Para se cair mais de 10 px ou chegar perto da agua.
  */
-export function ghostPositions(w: World, u: Unit, maxD: number): Ghost[] {
+export function ghostPositions(w: World, u: Unit, maxD: number, jump = false): Ghost[] {
   const out: Ghost[] = [{ x: u.x, y: u.y, dir: 0, d: 0 }];
   if (u.role === 'sub') return out;
 
@@ -217,7 +323,26 @@ export function ghostPositions(w: World, u: Unit, maxD: number): Ghost[] {
     const g: Body = { x: u.x, y: u.y, hw: u.hw, hh: u.hh, spd: u.spd, step: u.step };
     let d = 0;
     let next = AI_WEIGHTS.ghostStep;
-    for (let k = 0; k < 400 && d < maxD; k++) {
+    let jumps = 0;
+    /** Posicoes recentes, para pular com impulso (recuando um pouco). */
+    const trail: { x: number; y: number }[] = [];
+    for (let k = 0; k < 800 && d < maxD; k++) {
+      // com pulos: agua a frente pula dali; degrau alto pula com impulso
+      if (jump && jumps < 4 && (waterAhead(w, g.x, dir) || blocked(w, g, dir))) {
+        let land = simJump(w, g, dir);
+        const back = trail.find((q) => Math.abs(q.x - g.x) >= RUN_UP);
+        if ((!land || land.x * dir <= g.x * dir + 2) && back) {
+          land = simJump(w, { ...g, x: back.x, y: back.y }, dir);
+        }
+        if (!land || land.x * dir <= g.x * dir + 2) break;
+        g.x = land.x;
+        g.y = land.y;
+        trail.length = 0;
+        jumps++;
+        continue;
+      }
+      trail.unshift({ x: g.x, y: g.y });
+      if (trail.length > 40) trail.pop();
       if (!walkStep(w, g, dir)) break;
       d += u.spd;
       let fall = 0;
@@ -234,6 +359,95 @@ export function ghostPositions(w: World, u: Unit, maxD: number): Ghost[] {
   }
   return out;
 }
+
+/** Agua (ou poca) logo a frente de quem anda em x. */
+export function waterAhead(w: World, x: number, dir: 1 | -1): boolean {
+  for (const dx of [6, 10]) {
+    const xx = x + dir * dx;
+    let y = 0;
+    while (y < 224 && !solid(w.terrain, xx, y)) y++;
+    if (y >= waterY(w, xx) - 3) return true;
+  }
+  return false;
+}
+
+/** Quanto recuar para pegar impulso antes de pular um degrau alto (px). */
+export const RUN_UP = 16;
+
+/** O proximo passo bate num degrau alto demais para andar. */
+function blocked(w: World, g: Body, dir: 1 | -1): boolean {
+  const t: Body = { ...g };
+  return !walkStep(w, t, dir);
+}
+
+/**
+ * Pulo simulado (mesmo impulso do botao B): onde cai, ou null se nao avanca
+ * ou cai na agua.
+ */
+export function simJump(w: World, g: Body, dir: 1 | -1): { x: number; y: number } | null {
+  let x = g.x;
+  let y = g.y;
+  let vx = JUMP_VX * dir;
+  let vy = JUMP_VY;
+  for (let k = 0; k < 120; k++) {
+    vy += G;
+    if (vx !== 0 && bodyHits(w, x + vx, y, g.hw, g.hh)) vx = 0;
+    else x += vx;
+    if (bodyHits(w, x, y + vy, g.hw, g.hh)) {
+      if (vy < 0) {
+        vy = 0;
+        continue;
+      }
+      while (!bodyHits(w, x, y + 1, g.hw, g.hh) && !onGround(w, x, y, g.hw)) y++;
+      break;
+    }
+    y += vy;
+    if (vy > 0 && onGround(w, x, y, g.hw)) break;
+    if (y > 224) return null;
+  }
+  if (Math.abs(x - g.x) < 6 || y > waterY(w, x) - 4) return null;
+  return { x, y };
+}
+
+/**
+ * Obstaculo que impede a CPU de chegar no tanque livre, mesmo pulando: a
+ * explosao nele abre passagem. Calculado no comeco de cada busca.
+ */
+let breach: { w: World; turnN: number; team: TeamId; x: number; y: number } | null = null;
+
+function computeBreach(w: World, team: TeamId): void {
+  breach = null;
+  const eng = w.units.some((u) => u.alive && u.team === team && u.role === 'engineer');
+  const tanks = w.tanks.filter(
+    (t) => t.kind === 'tank' && t.alive && t.driver < 0 && (t.state === 'ok' || (t.state === 'broken' && eng)),
+  );
+  if (tanks.length === 0 || tankWant(w, team) < 1) return;
+  let best: { rest: number; x: number; y: number } | null = null;
+  for (const u of w.units) {
+    if (!u.alive || u.team !== team || u.inTank >= 0 || u.hidden || ROLES[u.role].vehicle) continue;
+    const path = ghostPositions(w, u, 400, true);
+    for (const t of tanks) {
+      const dir: 1 | -1 = t.x > u.x ? 1 : -1;
+      const cand = path.filter((p) => p.dir === dir || p.dir === 0);
+      const end = cand.sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0];
+      if (!end) continue;
+      const rest = Math.abs(end.x - t.x);
+      if (rest <= 30) return; // alguem ja chega: nada a abrir
+      if (!best || rest < best.rest) best = { rest, x: end.x + dir * 12, y: end.y - 14 };
+    }
+  }
+  if (best) breach = { w, turnN: w.turnN, team, x: best.x, y: best.y };
+}
+
+/** Pontos por explodir o obstaculo do caminho do tanque. */
+function breachValue(w: World, team: TeamId, x: number, y: number, r: number): number {
+  const b = breach;
+  if (!b || b.w !== w || b.turnN !== w.turnN || b.team !== team) return 0;
+  const reach = r + 16;
+  const d = Math.hypot(b.x - x, b.y - y);
+  return d < reach ? BREACH_VALUE * tankWant(w, team) * (1 - d / reach) : 0;
+}
+const BREACH_VALUE = 24;
 
 /** Clona uma unidade numa posicao, para simular um tiro dali. */
 function ghostUnit(u: Unit, pos: Ghost): Unit {
@@ -254,15 +468,24 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
   let best: AiPlan | null = null;
   /** Simulacoes desde o ultimo yield. */
   let sims = 0;
+  /** Melhor plano que trabalha pelo tanque (cavar, abrir caminho, ir, consertar). */
+  let bestTank: AiPlan | null = null;
+  const considerTank = (p: Omit<AiPlan, 'score'>, score: number): void => {
+    if (!bestTank || score > bestTank.score) bestTank = { ...p, score };
+  };
   const consider = (p: Omit<AiPlan, 'score'>, score: number): void => {
-    // passar por cima de uma caixa ou radio no caminho vale pontos extras
-    const s2 = p.kind === 'crate' ? score : score + crateBonus(w, team, p);
+    // passar por cima de uma caixa ou radio no caminho vale pontos extras;
+    // atirar de um lugar mais perto do tanque livre tambem
+    const s2 =
+      (p.kind === 'crate' ? score : score + crateBonus(w, team, p)) +
+      (p.kind === 'shot' ? tankPull(w, team, p) : 0);
     if (!best || s2 > best.score) best = { ...p, score: s2 };
   };
 
   const mine = w.units.filter((u) => u.alive && u.team === team && !u.para && u.placed);
   const foes = w.units.filter((u) => u.alive && u.team !== team && !u.hidden);
   if (foes.length === 0) return null;
+  computeBreach(w, team);
 
   for (const u of mine) {
     if (u.hidden) continue;
@@ -314,6 +537,12 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
           { uid: u.id, kind: 'enter', dir: e.dir, dist: e.dist, facing: u.facing, aim: u.aim, power: 0 },
           e.value - e.dist * AI_WEIGHTS.movePerPx,
         );
+      }
+      const tp = tankPlan(w, team, u, ghostPositions(w, u, w.fuel, true));
+      if (tp) {
+        const plan = { uid: u.id, kind: tp.kind, dir: tp.dir, dist: tp.dist, facing: u.facing, aim: u.aim, power: 0 };
+        consider(plan, tp.value - tp.dist * AI_WEIGHTS.movePerPx);
+        considerTank(plan, tp.value - tp.dist * AI_WEIGHTS.movePerPx);
       }
     }
 
@@ -480,6 +709,12 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
                 { uid: u.id, kind: 'shot', dir: pos.dir, dist: pos.d, facing, aim, power: pw },
                 score - movePenalty,
               );
+              if (u.role !== 'medic' && tankWorkAt(w, team, p.x, p.y, BOOMS[def.boom ?? 'grenade'].r) > 8) {
+                considerTank(
+                  { uid: u.id, kind: 'shot', dir: pos.dir, dist: pos.d, facing, aim, power: pw },
+                  score - movePenalty,
+                );
+              }
             }
           }
         }
@@ -512,8 +747,21 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
     }
   }
 
-  const chosen = best as AiPlan | null;
+  let chosen = best as AiPlan | null;
+  // estrategia: na vantagem, o turno vai para o tanque, a nao ser que exista
+  // um tiro bem melhor (abater alguem, acertar varios)
+  const tankBest = bestTank as AiPlan | null;
+  if (
+    chosen &&
+    tankBest &&
+    tankBest !== chosen &&
+    advantage(w, team) > TANK_FOCUS_ADV &&
+    chosen.score - tankBest.score < TANK_FOCUS_MARGIN
+  ) {
+    chosen = tankBest;
+  }
   if (chosen === null) return null;
+  if (chosen.kind === 'enter' || chosen.kind === 'repair') tankRunner = { w, uid: chosen.uid };
   if (chosen.score < AI_WEIGHTS.passThreshold && chosen.kind !== 'shot') return null;
 
   // erro da dificuldade, aplicado DEPOIS da escolha
@@ -531,6 +779,11 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
   }
   return chosen;
 }
+
+/** Vantagem a partir da qual a CPU dedica turnos ao tanque. */
+const TANK_FOCUS_ADV = 0.12;
+/** Um tiro so passa na frente do tanque se valer isto a mais. */
+const TANK_FOCUS_MARGIN = 30;
 
 /** Simulacoes de tiro entre dois yields da busca. */
 const PLAN_SIMS_PER_YIELD = 8;

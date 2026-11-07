@@ -168,6 +168,8 @@ export interface Tank {
   ammo: number;
   /** Time dono (submarino de cada time); -1 = qualquer um (tanque). */
   owner: number;
+  /** Submarino boiando na agua (navega com ◀▶). */
+  afloat?: boolean;
   /** Consertos feitos (2 deixam o tanque ok). */
   fix: number;
   /** Andou neste quadro. */
@@ -414,7 +416,7 @@ export interface TurnStats {
 /** Plano escolhido pela CPU. */
 export interface AiPlan {
   uid: number;
-  kind: 'shot' | 'guard' | 'build' | 'hide' | 'pass' | 'crate' | 'enter';
+  kind: 'shot' | 'guard' | 'build' | 'hide' | 'pass' | 'crate' | 'enter' | 'repair';
   dir: -1 | 0 | 1;
   dist: number;
   facing: 1 | -1;
@@ -435,6 +437,8 @@ export interface AiState {
   stuck: number;
   /** Pulos dados para vencer um degrau no caminho do veiculo. */
   jumps?: number;
+  /** Recuo (px) antes de pular com impulso. */
+  back?: number;
 }
 
 /** Evento emitido pelo core; render e audio consomem e esvaziam a fila. */
