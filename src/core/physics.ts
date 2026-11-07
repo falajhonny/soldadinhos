@@ -428,7 +428,7 @@ export function stepUnit(
   // submarino: flutua na lagoa em vez de afogar
   if (u.role === 'sub') {
     const wl = waterY(w, u.x);
-    const open = !solid(w.terrain, u.x, wl + 3);
+    const open = !solid(w.terrain, u.x, wl + 1);
     if (!u.alive) {
       u.y = Math.min(u.y + 0.15, wl + 14);
       return;
@@ -562,8 +562,9 @@ export function subCanGo(w: World, u: Unit, nx: number): boolean {
   const wl = waterY(w, u.x);
   const w2 = waterY(w, nx);
   if (Math.abs(w2 - wl) > 3) return false;
+  // basta ter agua por cima do chao (a enchente rasa da morte subita tambem vale)
   for (const ox of [-u.hw, 0, u.hw]) {
-    if (solid(w.terrain, nx + ox, w2 + 3)) return false;
+    if (solid(w.terrain, nx + ox, w2 + 1)) return false;
   }
   return true;
 }
