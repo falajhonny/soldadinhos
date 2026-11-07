@@ -1,8 +1,10 @@
 /**
- * Abertura da tela de titulo: uma caixa de brinquedo cai no chao do quarto,
- * a tampa abre e os soldadinhos de plastico (recortados da folha
- * public/intro/soldados.jpg) pulam para fora e se perfilam.
- * Toque, clique ou tecla pulam a abertura.
+ * Abertura da tela de titulo, desenhada em codigo no estilo da arte do jogo:
+ * quintal com capim alto, folhas, mangueira e cubo ABC; cacas da 2a Guerra
+ * brigando no ceu com fumaca e balas tracantes; uma caixa de papelao
+ * (SERIAL NO. PS-200) cai no deck de madeira, abre e os soldadinhos de
+ * plastico (recortados da folha public/intro/soldados.jpg) pulam para fora e
+ * se perfilam. Toque, clique ou tecla pulam a abertura.
  */
 
 import { drawToySoldier, loadToySoldiers, type ToyPose } from './toySoldier';
@@ -10,10 +12,11 @@ import { drawToySoldier, loadToySoldiers, type ToyPose } from './toySoldier';
 /** Espaco de desenho logico; e escalado para caber na janela. */
 const DW = 400;
 const DH = 300;
+/** Fundo do quintal / comeco do deck de madeira. */
 const FLOOR = 212;
 const DURATION = 8.8;
 
-/** Aviao da abertura: entra, cruza o quarto e solta o paraquedista. */
+/** Aviao da abertura: entra, cruza o quintal e solta o paraquedista. */
 const PLANE = { t0: 4.5, t1: 7.0, y: 84, dropX: 200 };
 /** Paraquedista: onde pousa e quanto tempo desce. */
 const CHUTE = { x: 200, ey: FLOOR + 66, fall: 2.1 };
@@ -39,7 +42,7 @@ interface Box {
 
 interface Toy {
   box: Box;
-  /** Posicao dentro da vitrine. */
+  /** Posicao dentro da janela da caixa. */
   sx: number;
   sy: number;
   /** Posicao final no chao. */
@@ -52,6 +55,14 @@ interface Toy {
 }
 
 const BOX: Box = { team: GREEN, x: 200, w: 132, h: 128, delay: 0 };
+
+/** Soldadinhos que ficam na vitrine da caixa (pose, x, y, lado). */
+const SHOWCASE: readonly (readonly [ToyPose, number, number, 1 | -1])[] = [
+  ['kneel', 40, 34, 1],
+  ['rifle', 92, 36, -1],
+  ['crawl', 64, 66, 1],
+  ['aim', 100, 68, -1],
+];
 const BOXES: Box[] = [BOX];
 
 /** Pose, lugar no chao e lado para onde olha (fileira de tras primeiro). */
@@ -71,7 +82,7 @@ const LINEUP: readonly (readonly [ToyPose, number, number, 1 | -1])[] = [
 function makeToys(): Toy[] {
   return LINEUP.map(([pose, ex, ey, face], i) => ({
     box: BOX,
-    // dentro da caixa: duas fileiras de cinco atras do celofane
+    // dentro da caixa: duas fileiras de cinco atras da janela
     sx: BOX.x - 44 + (i % 5) * 22,
     sy: i < 5 ? FLOOR - 30 : FLOOR + 4,
     ex,
@@ -108,53 +119,6 @@ function rr(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   g.closePath();
 }
 
-function drawRoom(g: CanvasRenderingContext2D, t: number): void {
-  const wall = g.createLinearGradient(0, 0, 0, FLOOR);
-  wall.addColorStop(0, '#9fc6e8');
-  wall.addColorStop(1, '#d9ecf7');
-  g.fillStyle = wall;
-  g.fillRect(-1600, -2000, DW + 3200, FLOOR + 2000);
-  // papel de parede com estrelinhas
-  g.fillStyle = 'rgba(255,255,255,.35)';
-  for (let yy = FLOOR - 28 - 34 * 30; yy < FLOOR - 10; yy += 34) {
-    for (let xx = -380 + (Math.round(yy / 34) % 2) * 22; xx < DW + 400; xx += 44) {
-      star(g, xx, yy, 3.2);
-    }
-  }
-  // faixa da parede
-  g.fillStyle = '#f4f0e6';
-  g.fillRect(-400, FLOOR - 16, DW + 800, 16);
-  g.fillStyle = '#d9cdb2';
-  g.fillRect(-400, FLOOR - 3, DW + 800, 3);
-  // piso de madeira
-  const fl = g.createLinearGradient(0, FLOOR, 0, DH + 200);
-  fl.addColorStop(0, '#c98d54');
-  fl.addColorStop(1, '#8e5a2e');
-  g.fillStyle = fl;
-  g.fillRect(-1600, FLOOR, DW + 3200, DH + 2000);
-  g.strokeStyle = 'rgba(70,40,15,.35)';
-  g.lineWidth = 1;
-  for (let i = 0; i < 9; i++) {
-    const yy = FLOOR + 6 + i * i * 2.4;
-    g.beginPath();
-    g.moveTo(-400, yy);
-    g.lineTo(DW + 400, yy);
-    g.stroke();
-  }
-  // luz da janela no chao
-  g.save();
-  g.globalAlpha = 0.18 + Math.sin(t * 0.8) * 0.03;
-  g.fillStyle = '#fff7d0';
-  g.beginPath();
-  g.moveTo(250, FLOOR);
-  g.lineTo(330, FLOOR);
-  g.lineTo(410, DH + 40);
-  g.lineTo(240, DH + 40);
-  g.closePath();
-  g.fill();
-  g.restore();
-}
-
 function star(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
   g.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -165,6 +129,292 @@ function star(g: CanvasRenderingContext2D, x: number, y: number, r: number): voi
   g.closePath();
   g.fill();
 }
+
+/* ------------------------------------------------------------ quintal      */
+
+/** Sorteio fixo (mesmo desenho em todo quadro). */
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+}
+
+interface Blade {
+  x: number;
+  h: number;
+  w: number;
+  bend: number;
+  c: string;
+  ph: number;
+}
+
+interface Leaf {
+  x: number;
+  y: number;
+  len: number;
+  ang: number;
+  wid: number;
+  c: string;
+}
+
+const GRASS_C = ['#2f6b2a', '#3d8434', '#4f9a3c', '#26582a', '#5aa846'];
+
+/** Capim alto: fileira do fundo (mais escura) e da frente. */
+const BLADES: { back: Blade[]; front: Blade[] } = (() => {
+  const r = seeded(7);
+  const make = (n: number, hMin: number, hMax: number, dark: boolean): Blade[] =>
+    Array.from({ length: n }, () => ({
+      x: -60 + r() * (DW + 120),
+      h: hMin + r() * (hMax - hMin),
+      w: 3 + r() * 5,
+      bend: (r() - 0.5) * 60,
+      c: dark ? (GRASS_C[3] ?? '#26582a') : (GRASS_C[Math.floor(r() * 5)] ?? '#3d8434'),
+      ph: r() * 6,
+    }));
+  return { back: [...make(40, 70, 170, true), ...make(14, 200, 330, true)], front: make(40, 22, 70, false) };
+})();
+
+/** Folhas grandes (tipo orelha-de-elefante) atras da caixa. */
+const LEAVES: Leaf[] = [
+  { x: 20, y: FLOOR - 40, len: 70, ang: -2.3, wid: 26, c: '#3e7d34' },
+  { x: 70, y: FLOOR - 30, len: 60, ang: -1.2, wid: 22, c: '#4f9a3c' },
+  { x: 120, y: FLOOR - 20, len: 46, ang: -2.6, wid: 18, c: '#356f2e' },
+  { x: 300, y: FLOOR - 26, len: 74, ang: -0.6, wid: 28, c: '#4a9139' },
+  { x: 350, y: FLOOR - 50, len: 66, ang: -1.9, wid: 24, c: '#3a7a31' },
+  { x: 386, y: FLOOR - 18, len: 58, ang: -0.3, wid: 22, c: '#5aa846' },
+];
+
+function drawBlade(g: CanvasRenderingContext2D, b: Blade, base: number, t: number): void {
+  const sway = Math.sin(t * 1.3 + b.ph) * 4;
+  const tipX = b.x + b.bend + sway;
+  const tipY = base - b.h;
+  g.fillStyle = b.c;
+  g.beginPath();
+  g.moveTo(b.x - b.w / 2, base);
+  g.quadraticCurveTo(b.x - b.w / 3 + b.bend * 0.2, base - b.h * 0.6, tipX, tipY);
+  g.quadraticCurveTo(b.x + b.w / 3 + b.bend * 0.2, base - b.h * 0.6, b.x + b.w / 2, base);
+  g.closePath();
+  g.fill();
+}
+
+function drawLeaf(g: CanvasRenderingContext2D, l: Leaf, t: number): void {
+  g.save();
+  g.translate(l.x, l.y);
+  g.rotate(l.ang + Math.sin(t * 0.9 + l.x) * 0.04);
+  g.fillStyle = l.c;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.bezierCurveTo(l.len * 0.3, -l.wid, l.len * 0.8, -l.wid * 0.8, l.len, 0);
+  g.bezierCurveTo(l.len * 0.8, l.wid * 0.8, l.len * 0.3, l.wid, 0, 0);
+  g.fill();
+  // nervuras
+  g.strokeStyle = 'rgba(20,50,20,.45)';
+  g.lineWidth = 1.2;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(l.len * 0.95, 0);
+  for (let k = 1; k <= 4; k++) {
+    const px = (l.len * k) / 5;
+    g.moveTo(px, 0);
+    g.lineTo(px + l.len * 0.12, -l.wid * 0.5);
+    g.moveTo(px, 0);
+    g.lineTo(px + l.len * 0.12, l.wid * 0.5);
+  }
+  g.stroke();
+  // brilho
+  g.strokeStyle = 'rgba(255,255,255,.18)';
+  g.beginPath();
+  g.moveTo(l.len * 0.2, -l.wid * 0.45);
+  g.quadraticCurveTo(l.len * 0.5, -l.wid * 0.75, l.len * 0.8, -l.wid * 0.4);
+  g.stroke();
+  g.restore();
+}
+
+/** Mangueira de jardim enrolada (direita) e passando no chao (esquerda). */
+function drawHose(g: CanvasRenderingContext2D): void {
+  g.save();
+  g.lineCap = 'round';
+  // rolo
+  for (const [w, c] of [
+    [9, '#1d3d26'],
+    [6, '#2f6a3c'],
+    [2, 'rgba(160,220,170,.35)'],
+  ] as const) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    for (let i = 0; i < 4; i++) {
+      g.beginPath();
+      g.ellipse(332 + i * 3, FLOOR - 16 - i * 2, 54 - i * 4, 16 - i, -0.08, 0, Math.PI * 2);
+      g.stroke();
+    }
+    // trecho no chao ate o cubo
+    g.beginPath();
+    g.moveTo(-40, FLOOR - 4);
+    g.bezierCurveTo(20, FLOOR - 16, 70, FLOOR + 4, 140, FLOOR - 6);
+    g.stroke();
+  }
+  // engate de metal
+  g.fillStyle = '#7b6a3c';
+  rr(g, 48, FLOOR - 15, 16, 11, 3);
+  g.fill();
+  g.fillStyle = '#b9a466';
+  g.fillRect(50, FLOOR - 14, 12, 3);
+  g.restore();
+}
+
+/** Cubo de letras de madeira (ABC). */
+function drawAbcBlock(g: CanvasRenderingContext2D): void {
+  const x = 24;
+  const y = FLOOR - 40;
+  const s = 38;
+  const d = 12;
+  // topo
+  g.fillStyle = '#f1dfb0';
+  g.beginPath();
+  g.moveTo(x, y);
+  g.lineTo(x + d, y - d * 0.7);
+  g.lineTo(x + s + d, y - d * 0.7);
+  g.lineTo(x + s, y);
+  g.closePath();
+  g.fill();
+  // lateral
+  g.fillStyle = '#c9a466';
+  g.beginPath();
+  g.moveTo(x + s, y);
+  g.lineTo(x + s + d, y - d * 0.7);
+  g.lineTo(x + s + d, y + s - d * 0.7);
+  g.lineTo(x + s, y + s);
+  g.closePath();
+  g.fill();
+  // frente
+  g.fillStyle = '#e8cf95';
+  g.fillRect(x, y, s, s);
+  g.strokeStyle = '#2f6fb8';
+  g.lineWidth = 3;
+  g.strokeRect(x + 3, y + 3, s - 6, s - 6);
+  g.fillStyle = '#d23a2c';
+  g.font = '900 24px "Trebuchet MS", "Arial Black", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('A', x + s / 2, y + s / 2 + 1);
+  // letra da lateral, em perspectiva
+  g.save();
+  g.transform(1, -0.7, 0, 1, x + s + 2, y + 6);
+  g.fillStyle = '#3a8a3a';
+  g.font = '900 14px "Trebuchet MS", sans-serif';
+  g.fillText('C', 4, 14);
+  g.restore();
+  g.strokeStyle = 'rgba(80,50,20,.6)';
+  g.lineWidth = 1;
+  g.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+}
+
+/** Deck de madeira em perspectiva (tabuas fugindo para o fundo). */
+function drawDeck(g: CanvasRenderingContext2D): void {
+  const bottom = DH + 400;
+  const vx = DW / 2;
+  const spread = 3.4;
+  const r = seeded(11);
+  for (let i = -14; i < 14; i++) {
+    const x0 = vx + i * 30;
+    const x1 = vx + (i + 1) * 30;
+    const shade = 0.85 + r() * 0.25;
+    g.fillStyle = `rgb(${Math.round(176 * shade)},${Math.round(116 * shade)},${Math.round(62 * shade)})`;
+    g.beginPath();
+    g.moveTo(x0, FLOOR);
+    g.lineTo(x1, FLOOR);
+    g.lineTo(vx + (x1 - vx) * spread, bottom);
+    g.lineTo(vx + (x0 - vx) * spread, bottom);
+    g.closePath();
+    g.fill();
+    // veios
+    g.strokeStyle = 'rgba(90,50,20,.25)';
+    g.lineWidth = 0.8;
+    for (let k = 1; k < 3; k++) {
+      const a = x0 + (k * (x1 - x0)) / 3;
+      g.beginPath();
+      g.moveTo(a, FLOOR);
+      g.lineTo(vx + (a - vx) * spread, bottom);
+      g.stroke();
+    }
+    // no da madeira
+    if (r() < 0.35) {
+      const q = 0.2 + r() * 0.5;
+      const mx = lerp((x0 + x1) / 2, vx + ((x0 + x1) / 2 - vx) * spread, q);
+      g.fillStyle = 'rgba(80,45,18,.45)';
+      g.beginPath();
+      g.ellipse(mx, lerp(FLOOR, bottom, q), 3 + q * 6, 1.5 + q * 2, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }
+  // frestas entre as tabuas
+  g.strokeStyle = 'rgba(50,25,8,.7)';
+  g.lineWidth = 1.2;
+  for (let i = -14; i <= 14; i++) {
+    const x0 = vx + i * 30;
+    g.beginPath();
+    g.moveTo(x0, FLOOR);
+    g.lineTo(vx + (x0 - vx) * spread, bottom);
+    g.stroke();
+  }
+  // emendas das tabuas
+  g.strokeStyle = 'rgba(50,25,8,.45)';
+  for (let row = 0; row < 6; row++) {
+    const yy = FLOOR + 18 + row * row * 9 + row * 14;
+    for (let i = -14 + (row % 2); i < 14; i += 3) {
+      const q = (yy - FLOOR) / (bottom - FLOOR);
+      const xa = lerp(vx + i * 30, vx + i * 30 * spread, q);
+      const xb = lerp(vx + (i + 1) * 30, vx + (i + 1) * 30 * spread, q);
+      g.beginPath();
+      g.moveTo(xa, yy);
+      g.lineTo(xb, yy);
+      g.stroke();
+    }
+  }
+  // borda escura onde o deck encontra o capim
+  const sh = g.createLinearGradient(0, FLOOR, 0, FLOOR + 14);
+  sh.addColorStop(0, 'rgba(30,20,8,.55)');
+  sh.addColorStop(1, 'rgba(30,20,8,0)');
+  g.fillStyle = sh;
+  g.fillRect(-1600, FLOOR, DW + 3200, 14);
+}
+
+/** Ceu, cerca do fundo, plantas, mangueira, cubo e deck. */
+function drawYard(g: CanvasRenderingContext2D, t: number): void {
+  const sky = g.createLinearGradient(0, -200, 0, FLOOR);
+  sky.addColorStop(0, '#8fb9e0');
+  sky.addColorStop(1, '#cfe3ee');
+  g.fillStyle = sky;
+  g.fillRect(-1600, -2000, DW + 3200, FLOOR + 2000);
+  // estrelinhas brancas no ceu
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  for (let yy = FLOOR - 60 - 34 * 30; yy < FLOOR - 60; yy += 34) {
+    for (let xx = -380 + (Math.round(yy / 34) % 2) * 22; xx < DW + 400; xx += 44) star(g, xx, yy, 2.6);
+  }
+  // cerca cinza ao longe
+  g.fillStyle = '#9aa7b2';
+  for (let x = -400; x < DW + 400; x += 26) {
+    g.fillRect(x, FLOOR - 128, 22, 76);
+    g.beginPath();
+    g.moveTo(x, FLOOR - 128);
+    g.lineTo(x + 11, FLOOR - 136);
+    g.lineTo(x + 22, FLOOR - 128);
+    g.fill();
+  }
+  g.fillStyle = '#86939e';
+  g.fillRect(-400, FLOOR - 112, DW + 800, 6);
+  g.fillRect(-400, FLOOR - 76, DW + 800, 6);
+  // canteiro de terra
+  g.fillStyle = '#5a4128';
+  g.fillRect(-1600, FLOOR - 40, DW + 3200, 40);
+  for (const b of BLADES.back) drawBlade(g, b, FLOOR - 4, t);
+  for (const l of LEAVES) drawLeaf(g, l, t);
+  drawHose(g);
+  drawAbcBlock(g);
+  for (const b of BLADES.front) drawBlade(g, b, FLOOR + 2, t);
+  drawDeck(g);
+}
+
+/* ----------------------------------------------------------- caixa        */
 
 /** Altura da caixa sobre o chao durante a queda. */
 function boxDrop(b: Box, t: number): { y: number; wob: number; squash: number } {
@@ -177,6 +427,23 @@ function boxDrop(b: Box, t: number): { y: number; wob: number; squash: number } 
   return { y: y, wob: sh, squash };
 }
 
+/** Codigo de barras. */
+function barcode(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  g.fillStyle = '#f7f2e4';
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#1c1c1c';
+  const r = seeded(5);
+  for (let xx = x + 3; xx < x + w - 3; ) {
+    const bw = r() < 0.5 ? 1 : 2;
+    g.fillRect(xx, y + 2, bw, h - 7);
+    xx += bw + (r() < 0.5 ? 1 : 2);
+  }
+  g.font = '700 4px monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  g.fillText('7 891234 562006', x + w / 2, y + h - 1);
+}
+
 function drawBox(g: CanvasRenderingContext2D, b: Box, t: number, toys: Toy[]): void {
   const { y: dy, wob, squash } = boxDrop(b, t);
   const bottom = FLOOR + 30 + dy;
@@ -186,7 +453,7 @@ function drawBox(g: CanvasRenderingContext2D, b: Box, t: number, toys: Toy[]): v
 
   // sombra no chao
   g.save();
-  g.globalAlpha = 0.28 * clamp01(1 + dy / 200);
+  g.globalAlpha = 0.3 * clamp01(1 + dy / 200);
   g.fillStyle = '#2a1608';
   g.beginPath();
   g.ellipse(b.x + 6, FLOOR + 32, b.w * 0.62, 7, 0, 0, Math.PI * 2);
@@ -199,89 +466,108 @@ function drawBox(g: CanvasRenderingContext2D, b: Box, t: number, toys: Toy[]): v
   g.scale(1 + squash, 1 - squash);
   g.translate(-b.x, -bottom);
 
-  // lateral (3D)
-  g.fillStyle = '#b5853f';
-  g.beginPath();
-  g.moveTo(left + b.w, top);
-  g.lineTo(left + b.w + depth, top - depth * 0.6);
-  g.lineTo(left + b.w + depth, bottom - depth * 0.6);
-  g.lineTo(left + b.w, bottom);
-  g.closePath();
-  g.fill();
-
-  // tampa: abre girando para tras
   const op = easeOut(clamp01((t - 2.05) / 0.45));
-  g.fillStyle = '#d9a95c';
-  g.strokeStyle = '#8a5f26';
-  g.lineWidth = 1;
-  g.beginPath();
-  g.moveTo(left, top);
-  g.lineTo(left + depth, top - depth * 0.6);
-  g.lineTo(left + b.w + depth, top - depth * 0.6);
-  g.lineTo(left + b.w, top);
-  g.closePath();
-  g.fill();
-  g.stroke();
+  const tl = { x: left + depth, y: top - depth * 0.6 };
+  const tr = { x: left + b.w + depth, y: top - depth * 0.6 };
+
+  // aba de tras (abre para cima)
   if (op > 0) {
-    // interior escuro aparece quando a tampa sobe
-    g.fillStyle = '#4a2f12';
+    g.fillStyle = '#c99a58';
+    g.strokeStyle = '#7a5222';
+    g.lineWidth = 1;
     g.beginPath();
-    g.moveTo(left + 3, top - 1);
-    g.lineTo(left + depth + 2, top - depth * 0.6 + 1);
-    g.lineTo(left + b.w + depth - 3, top - depth * 0.6 + 1);
-    g.lineTo(left + b.w - 2, top - 1);
-    g.closePath();
-    g.fill();
-    // aba de tras subindo
-    g.fillStyle = '#e8bd75';
-    g.beginPath();
-    g.moveTo(left + depth, top - depth * 0.6);
-    g.lineTo(left + b.w + depth, top - depth * 0.6);
-    g.lineTo(left + b.w + depth - 4, top - depth * 0.6 - 22 * op);
-    g.lineTo(left + depth - 4, top - depth * 0.6 - 22 * op);
+    g.moveTo(tl.x, tl.y);
+    g.lineTo(tr.x, tr.y);
+    g.lineTo(tr.x + 4, tr.y - 30 * op);
+    g.lineTo(tl.x + 4, tl.y - 30 * op);
     g.closePath();
     g.fill();
     g.stroke();
   }
 
-  // frente de papelao
-  const fg = g.createLinearGradient(left, top, left + b.w, bottom);
-  fg.addColorStop(0, '#f0c983');
-  fg.addColorStop(1, '#d29e52');
-  g.fillStyle = fg;
-  g.fillRect(left, top, b.w, b.h);
-  g.strokeStyle = '#8a5f26';
-  g.strokeRect(left + 0.5, top + 0.5, b.w - 1, b.h - 1);
-
-  // faixa impressa com o nome
-  g.fillStyle = '#d23a2c';
-  g.fillRect(left, top + 6, b.w, 20);
-  g.fillStyle = '#ffd84a';
-  star(g, left + 11, top + 16, 6);
-  star(g, left + b.w - 11, top + 16, 6);
-  g.fillStyle = '#ffffff';
-  g.font = '900 10px "Trebuchet MS", "Arial Black", sans-serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('PLASTIC SOLDIERS', b.x, top + 16.5);
-  g.fillStyle = b.team.print;
-  g.font = '800 8px "Trebuchet MS", sans-serif';
-  g.fillText('ARMY SET · 10 PIECES', b.x, bottom - 9);
-
-  // vitrine de celofane com os soldadinhos que ainda estao dentro
-  const wx = left + 9;
-  const wy = top + 32;
-  const ww = b.w - 18;
-  const wh = b.h - 52;
-  g.fillStyle = '#fbf3df';
-  rr(g, wx, wy, ww, wh, 6);
+  // lateral (3D) com etiqueta PS-200
+  g.fillStyle = '#b8884a';
+  g.beginPath();
+  g.moveTo(left + b.w, top);
+  g.lineTo(tr.x, tr.y);
+  g.lineTo(tr.x, bottom - depth * 0.6);
+  g.lineTo(left + b.w, bottom);
+  g.closePath();
   g.fill();
   g.save();
-  rr(g, wx, wy, ww, wh, 6);
+  g.transform(1, -0.6, 0, 1, left + b.w + 3, top + 60);
+  g.fillStyle = '#f2ead6';
+  g.fillRect(0, 0, 10, 26);
+  g.save();
+  g.translate(6, 13);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = '#2a2a2a';
+  g.font = '800 6px "Trebuchet MS", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('PS-200', 0, 0);
+  g.restore();
+  g.restore();
+
+  // topo: fechado; ao abrir, mostra o fundo escuro
+  g.fillStyle = op > 0 ? '#3e2810' : '#d8ad68';
+  g.strokeStyle = '#7a5222';
+  g.lineWidth = 1;
+  g.beginPath();
+  g.moveTo(left, top);
+  g.lineTo(tl.x, tl.y);
+  g.lineTo(tr.x, tr.y);
+  g.lineTo(left + b.w, top);
+  g.closePath();
+  g.fill();
+  g.stroke();
+
+  // frente de papelao com ondulado
+  const fg = g.createLinearGradient(left, top, left + b.w, bottom);
+  fg.addColorStop(0, '#e2bd80');
+  fg.addColorStop(1, '#c99b5a');
+  g.fillStyle = fg;
+  g.fillRect(left, top, b.w, b.h);
+  g.strokeStyle = 'rgba(120,80,30,.12)';
+  for (let x = left + 3; x < left + b.w; x += 4) {
+    g.beginPath();
+    g.moveTo(x, top);
+    g.lineTo(x, bottom);
+    g.stroke();
+  }
+  g.strokeStyle = '#7a5222';
+  g.strokeRect(left + 0.5, top + 0.5, b.w - 1, b.h - 1);
+
+  // etiqueta SERIAL NO. e codigo de barras
+  g.fillStyle = '#f2ead6';
+  g.fillRect(left + 7, top + 7, 46, 22);
+  g.strokeStyle = '#2a2a2a';
+  g.strokeRect(left + 7.5, top + 7.5, 45, 21);
+  g.fillStyle = '#2a2a2a';
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  g.font = '700 5px "Trebuchet MS", sans-serif';
+  g.fillText('SERIAL NO.', left + 10, top + 14);
+  g.font = '900 10px "Trebuchet MS", "Arial Black", sans-serif';
+  g.fillText('PS-200', left + 10, top + 26);
+  barcode(g, left + b.w - 52, top + 8, 45, 17);
+
+  // janela escura com os soldadinhos que ainda estao dentro
+  const wx = left + 10;
+  const wy = top + 34;
+  const ww = b.w - 20;
+  const wh = b.h - 52;
+  g.fillStyle = '#26292a';
+  rr(g, wx, wy, ww, wh, 8);
+  g.fill();
+  g.save();
+  rr(g, wx, wy, ww, wh, 8);
   g.clip();
   // bandeja de plastico
-  g.fillStyle = 'rgba(0,0,0,.08)';
-  g.fillRect(wx, wy + wh - 14, ww, 14);
+  g.fillStyle = 'rgba(255,255,255,.05)';
+  g.fillRect(wx, wy + wh - 16, ww, 16);
+  // pecas que ficam na caixa, de vitrine
+  for (const [pose, px, py, f] of SHOWCASE) drawToySoldier(g, left + px, wy + py, 0.3, b.team, f, pose);
   for (const toy of toys) {
     if (toy.box !== b) continue;
     const p = clamp01((t - toy.t0) / 0.75);
@@ -289,28 +575,79 @@ function drawBox(g: CanvasRenderingContext2D, b: Box, t: number, toys: Toy[]): v
     const yy = toy.sy + dy - p * 120;
     drawToySoldier(g, toy.sx, yy, 0.36, b.team, 1, toy.pose);
   }
-  // reflexo do celofane
-  const cel = g.createLinearGradient(wx, wy, wx + ww, wy + wh);
-  cel.addColorStop(0, 'rgba(190,225,255,.35)');
-  cel.addColorStop(0.5, 'rgba(255,255,255,.05)');
-  cel.addColorStop(1, 'rgba(190,225,255,.3)');
-  g.fillStyle = cel;
-  g.fillRect(wx, wy, ww, wh);
-  g.fillStyle = 'rgba(255,255,255,.45)';
+  // reflexo do plastico da janela
+  g.fillStyle = 'rgba(255,255,255,.1)';
   g.beginPath();
-  g.moveTo(wx + 10, wy);
-  g.lineTo(wx + 22, wy);
-  g.lineTo(wx + 2, wy + wh);
+  g.moveTo(wx + 12, wy);
+  g.lineTo(wx + 26, wy);
+  g.lineTo(wx + 4, wy + wh);
   g.lineTo(wx - 10, wy + wh);
   g.closePath();
   g.fill();
   g.restore();
-  g.strokeStyle = '#8a5f26';
-  g.lineWidth = 1.5;
-  rr(g, wx, wy, ww, wh, 6);
+  g.strokeStyle = '#5a3c16';
+  g.lineWidth = 2;
+  rr(g, wx, wy, ww, wh, 8);
   g.stroke();
+  // letrinhas impressas em baixo
+  g.fillStyle = 'rgba(60,40,15,.6)';
+  for (let i = 0; i < 3; i++) g.fillRect(left + 8, bottom - 13 + i * 3, 22 - i * 5, 1);
+
+  // abas laterais abrindo para fora
+  if (op > 0) {
+    g.fillStyle = '#d5a865';
+    g.strokeStyle = '#7a5222';
+    g.beginPath();
+    g.moveTo(left, top);
+    g.lineTo(tl.x, tl.y);
+    g.lineTo(tl.x - 30 * op, tl.y - 16 * op);
+    g.lineTo(left - 30 * op, top - 6 * op);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.beginPath();
+    g.moveTo(left + b.w, top);
+    g.lineTo(tr.x, tr.y);
+    g.lineTo(tr.x + 26 * op, tr.y - 14 * op);
+    g.lineTo(left + b.w + 26 * op, top - 4 * op);
+    g.closePath();
+    g.fill();
+    g.stroke();
+  }
   g.restore();
+
+  // escadinha encostada na janela, depois que a caixa abre
+  const lad = easeOut(clamp01((t - 2.3) / 0.4));
+  if (lad > 0) {
+    const x0 = b.x - 6;
+    const y0 = top + 34 + (b.h - 52) + dy;
+    const x1 = b.x - 18;
+    const y1 = lerp(y0, FLOOR + 66, lad);
+    g.save();
+    g.strokeStyle = '#8a5a2a';
+    g.lineWidth = 3;
+    g.lineCap = 'round';
+    for (const off of [-8, 8]) {
+      g.beginPath();
+      g.moveTo(x0 + off, y0);
+      g.lineTo(x1 + off * 1.3, y1);
+      g.stroke();
+    }
+    g.lineWidth = 1.8;
+    const n = 6;
+    for (let i = 1; i < n; i++) {
+      const q = i / n;
+      if (lerp(y0, y1, q) > y1) continue;
+      g.beginPath();
+      g.moveTo(lerp(x0 - 8, x1 - 10.4, q), lerp(y0, y1, q));
+      g.lineTo(lerp(x0 + 8, x1 + 10.4, q), lerp(y0, y1, q));
+      g.stroke();
+    }
+    g.restore();
+  }
 }
+
+/* -------------------------------------------------------- soldadinhos     */
 
 /** Soldadinho em voo (ja fora da caixa) ou perfilado no chao. */
 function drawToyOut(g: CanvasRenderingContext2D, toy: Toy, t: number): void {
@@ -339,38 +676,40 @@ function drawToyOut(g: CanvasRenderingContext2D, toy: Toy, t: number): void {
   g.rotate(spin);
   drawToySoldier(g, 0, 0, s, toy.box.team, toy.face, toy.pose);
   g.restore();
+  // disparo de quem esta perfilado (como na arte: traçantes saindo das armas)
+  if (q >= 1 && (toy.pose === 'mg' || toy.pose === 'aim' || toy.pose === 'pistol')) {
+    const k = (t * 3 + toy.sx * 0.1) % 2;
+    if (k < 0.25) {
+      const mx = x + toy.face * 22 * s;
+      const my = yy - 22 * s;
+      g.fillStyle = '#ffd84a';
+      star(g, mx, my, 3.5);
+      g.strokeStyle = 'rgba(255,200,80,.9)';
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.moveTo(mx + toy.face * 4, my);
+      g.lineTo(mx + toy.face * (14 + k * 80), my - k * 4);
+      g.stroke();
+    }
+  }
 }
 
-/** x do aviao no tempo t (cruza da esquerda para a direita). */
-function planeX(t: number): number {
-  return lerp(-70, DW + 70, (t - PLANE.t0) / (PLANE.t1 - PLANE.t0));
-}
+/* --------------------------------------------------------------- avioes   */
 
-/** Instante em que o aviao passa sobre o ponto de soltura. */
-const DROP_T = PLANE.t0 + ((PLANE.dropX + 70) / (DW + 140)) * (PLANE.t1 - PLANE.t0);
-
-/** Aviaozinho de brinquedo verde-oliva, com helice girando. */
-function drawPlane(g: CanvasRenderingContext2D, t: number): void {
-  if (t < PLANE.t0 || t > PLANE.t1) return;
-  const x = planeX(t);
-  const y = PLANE.y + Math.sin(t * 3) * 2;
+/** Caca da 2a Guerra de brinquedo (verde com estrela, ou caqui inimigo). */
+function fighter(g: CanvasRenderingContext2D, x: number, y: number, s: number, dir: 1 | -1, tilt: number, t: number, khaki: boolean): void {
   g.save();
   g.translate(x, y);
-  g.scale(1.25, 1.25);
-  g.rotate(Math.sin(t * 2.2) * 0.04);
-  // fumacinha atras
-  g.fillStyle = 'rgba(255,255,255,.55)';
-  for (let i = 1; i <= 4; i++) {
-    g.beginPath();
-    g.arc(-30 - i * 9, Math.sin(t * 6 + i) * 1.5, 2.5 + i * 0.8, 0, Math.PI * 2);
-    g.fill();
-  }
+  g.scale(s * dir, s);
+  g.rotate(tilt);
+  const body = khaki ? '#a08850' : '#5f7a3a';
+  const dark = khaki ? '#7a6638' : '#41562c';
   // asa de tras
-  g.fillStyle = '#41562c';
+  g.fillStyle = dark;
   rr(g, -8, -9, 14, 5, 2);
   g.fill();
   // fuselagem
-  g.fillStyle = '#5f7a3a';
+  g.fillStyle = body;
   g.beginPath();
   g.moveTo(-30, -6);
   g.quadraticCurveTo(-4, -12, 20, -6);
@@ -380,8 +719,15 @@ function drawPlane(g: CanvasRenderingContext2D, t: number): void {
   g.fill();
   g.fillStyle = 'rgba(255,255,255,.25)';
   g.fillRect(-24, -7, 40, 2);
+  // bico vermelho
+  g.fillStyle = '#c8402c';
+  g.beginPath();
+  g.moveTo(18, -6);
+  g.quadraticCurveTo(26, 0, 18, 5);
+  g.closePath();
+  g.fill();
   // cauda
-  g.fillStyle = '#4c6430';
+  g.fillStyle = dark;
   g.beginPath();
   g.moveTo(-30, -5);
   g.lineTo(-36, -16);
@@ -392,12 +738,23 @@ function drawPlane(g: CanvasRenderingContext2D, t: number): void {
   g.fillStyle = '#9fd8ff';
   rr(g, 2, -11, 10, 5, 2);
   g.fill();
-  // asa da frente e estrela
-  g.fillStyle = '#6f8c44';
+  // asa da frente e insignia
+  g.fillStyle = khaki ? '#b49a5e' : '#6f8c44';
   rr(g, -10, 0, 20, 5, 2);
   g.fill();
-  g.fillStyle = '#ffffff';
-  star(g, -1, 2.5, 2.6);
+  if (khaki) {
+    g.fillStyle = '#d23a2c';
+    g.beginPath();
+    g.arc(-1, 2.5, 2.4, 0, Math.PI * 2);
+    g.fill();
+  } else {
+    g.fillStyle = '#20406a';
+    g.beginPath();
+    g.arc(-1, 2.5, 3, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#ffffff';
+    star(g, -1, 2.5, 2.6);
+  }
   // helice
   g.fillStyle = '#2c2c2c';
   g.fillRect(24, -2, 3, 3);
@@ -405,6 +762,152 @@ function drawPlane(g: CanvasRenderingContext2D, t: number): void {
   const ph = Math.abs(Math.sin(t * 40)) * 9 + 2;
   g.fillRect(26, -ph / 2, 2, ph);
   g.restore();
+}
+
+/** Nuvenzinha de fumaca. */
+function puff(g: CanvasRenderingContext2D, x: number, y: number, r: number, a: number): void {
+  g.fillStyle = `rgba(255,255,255,${a})`;
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.arc(x + r * 0.7, y - r * 0.3, r * 0.75, 0, Math.PI * 2);
+  g.arc(x - r * 0.6, y - r * 0.2, r * 0.6, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = `rgba(150,170,190,${a * 0.6})`;
+  g.lineWidth = 0.8;
+  g.beginPath();
+  g.arc(x, y, r, 0.2, Math.PI - 0.2);
+  g.stroke();
+}
+
+/** Rajada de balas tracantes saindo de (x, y). */
+function tracers(g: CanvasRenderingContext2D, x: number, y: number, ang: number, t: number, len: number): void {
+  g.save();
+  g.strokeStyle = '#ffd25a';
+  g.lineWidth = 1.6;
+  g.lineCap = 'round';
+  for (let i = 0; i < 4; i++) {
+    const d = ((t * 260 + i * 30) % len) + 6;
+    g.beginPath();
+    g.moveTo(x + Math.cos(ang) * d, y + Math.sin(ang) * d);
+    g.lineTo(x + Math.cos(ang) * (d + 10), y + Math.sin(ang) * (d + 10));
+    g.stroke();
+  }
+  // clarao na boca da arma
+  g.fillStyle = 'rgba(255,220,120,.9)';
+  star(g, x, y, 3 + Math.abs(Math.sin(t * 30)) * 2);
+  g.restore();
+}
+
+/** Estouro de antiaerea no ceu. */
+function flak(g: CanvasRenderingContext2D, x: number, y: number, age: number): void {
+  if (age < 0 || age > 1.4) return;
+  if (age < 0.25) {
+    g.fillStyle = '#ffcf4a';
+    star(g, x, y, 4 + age * 18);
+    g.fillStyle = '#fff3c0';
+    star(g, x, y, 2 + age * 8);
+  }
+  puff(g, x, y, 4 + age * 6, 0.85 * (1 - age / 1.4));
+}
+
+interface Path {
+  /** Posicao no tempo t. */
+  at(t: number): { x: number; y: number };
+  t0: number;
+  t1: number;
+}
+
+/** Caca verde perseguindo o caqui no alto do ceu (sai da direita). */
+const CHASE: Path = {
+  t0: 0.2,
+  t1: 6.4,
+  at: (t) => {
+    const q = (t - 0.2) / 6.2;
+    return { x: lerp(DW + 80, -120, q), y: 4 + Math.sin(q * 6) * 14 };
+  },
+};
+/** Caca rasante a esquerda, metralhando (como na arte). */
+const LOW: Path = {
+  t0: 1.0,
+  t1: 4.2,
+  at: (t) => {
+    const q = (t - 1.0) / 3.2;
+    return { x: lerp(-80, DW + 80, q), y: FLOOR - 92 - Math.sin(q * 3) * 10 };
+  },
+};
+
+function pathAng(p: Path, t: number): number {
+  const a = p.at(t);
+  const b = p.at(t + 0.02);
+  return Math.atan2(b.y - a.y, b.x - a.x);
+}
+
+/** Rastro de fumaca: puffs onde o aviao passou. */
+function smokeTrail(g: CanvasRenderingContext2D, p: Path, t: number, dense: boolean): void {
+  const from = Math.max(p.t0, t - 1.8);
+  for (let s = from; s < t; s += dense ? 0.05 : 0.09) {
+    const age = t - s;
+    const q = p.at(s);
+    puff(g, q.x + Math.sin(s * 9) * 1.5, q.y + age * 4, 2 + age * 4, 0.75 * (1 - age / 1.8));
+  }
+}
+
+/** Briga de cacas: rastros, tracantes e estouros de antiaerea. */
+function drawDogfight(g: CanvasRenderingContext2D, t: number): void {
+  // estouros espalhados
+  for (const [x, y, t0] of [
+    [300, 30, 1.6],
+    [120, 60, 2.6],
+    [350, 80, 3.4],
+    [60, 20, 4.4],
+    [240, 10, 5.2],
+  ] as const) {
+    flak(g, x, y, t - t0);
+  }
+  // caqui fugindo (atingido, soltando fumaca) e verde atras atirando
+  if (t > CHASE.t0 && t < CHASE.t1 + 0.6) {
+    const lead = Math.min(CHASE.t1, t + 0.55);
+    smokeTrail(g, CHASE, lead, true);
+    const e = CHASE.at(lead);
+    fighter(g, e.x, e.y, 0.75, -1, Math.sin(t * 3) * 0.12, t, true);
+  }
+  if (t > CHASE.t0 && t < CHASE.t1) {
+    smokeTrail(g, CHASE, t, false);
+    const h = CHASE.at(t);
+    const ang = pathAng(CHASE, t);
+    fighter(g, h.x, h.y, 0.95, -1, -ang - Math.PI, t, false);
+    if (Math.floor(t * 2.5) % 2 === 0) tracers(g, h.x - 26, h.y, ang, t, 60);
+  }
+  if (t > LOW.t0 && t < LOW.t1) {
+    smokeTrail(g, LOW, t, false);
+    const l = LOW.at(t);
+    const ang = pathAng(LOW, t);
+    fighter(g, l.x, l.y, 1.05, 1, ang, t, false);
+    tracers(g, l.x + 30, l.y + 1, ang, t, 90);
+  }
+}
+
+/** x do aviao no tempo t (cruza da esquerda para a direita). */
+function planeX(t: number): number {
+  return lerp(-70, DW + 70, (t - PLANE.t0) / (PLANE.t1 - PLANE.t0));
+}
+
+/** Instante em que o aviao passa sobre o ponto de soltura. */
+const DROP_T = PLANE.t0 + ((PLANE.dropX + 70) / (DW + 140)) * (PLANE.t1 - PLANE.t0);
+
+/** Caminho do aviao do paraquedista. */
+const PARA_PATH: Path = { t0: PLANE.t0, t1: PLANE.t1, at: (s) => ({ x: planeX(s), y: PLANE.y + Math.sin(s * 3) * 2 }) };
+
+/** Fumaca do aviao do paraquedista (desenhada atras da caixa). */
+function drawPlaneSmoke(g: CanvasRenderingContext2D, t: number): void {
+  if (t > PLANE.t0 && t < PLANE.t1 + 1.8) smokeTrail(g, PARA_PATH, Math.min(t, PLANE.t1), false);
+}
+
+/** Aviao do paraquedista. */
+function drawPlane(g: CanvasRenderingContext2D, t: number): void {
+  if (t < PLANE.t0 || t > PLANE.t1) return;
+  const p = PARA_PATH.at(t);
+  fighter(g, p.x, p.y, 1.25, 1, Math.sin(t * 2.2) * 0.04, t, false);
 }
 
 /** Paraquedista que sai do aviao, desce balancando e fica perfilado. */
@@ -485,7 +988,10 @@ function drawTitle(g: CanvasRenderingContext2D, t: number, ty: number, hintY: nu
   g.lineJoin = 'round';
   g.lineWidth = 9;
   g.strokeStyle = '#183818';
-  for (const [word, y] of [['PLASTIC', -20], ['SOLDIERS', 16]] as const) {
+  for (const [word, y] of [
+    ['PLASTIC', -20],
+    ['SOLDIERS', 16],
+  ] as const) {
     g.strokeText(word, 0, y);
     const tg = g.createLinearGradient(0, y - 18, 0, y + 18);
     tg.addColorStop(0, '#b6f08c');
@@ -528,7 +1034,7 @@ interface Confetti {
 /**
  * Toca a abertura sobre a pagina. Resolve quando termina ou quando o jogador
  * toca/clica/aperta uma tecla. Pulada em testes automatizados e com
- * movimento reduzido.
+ * movimento reduzido (forcar com ?intro).
  */
 export async function playIntro(): Promise<void> {
   const force = new URLSearchParams(location.search).has('intro');
@@ -556,6 +1062,8 @@ export async function playIntro(): Promise<void> {
     const confetti: Confetti[] = [];
     let popped = false;
     const start = performance.now();
+    // ?intro=5 congela a abertura em 5 s (capturas e testes de navegador)
+    const freeze = Number(new URLSearchParams(location.search).get('intro'));
     let raf = 0;
     let done = false;
 
@@ -574,7 +1082,7 @@ export async function playIntro(): Promise<void> {
     window.addEventListener('keydown', finish);
 
     const frame = (now: number): void => {
-      const t = (now - start) / 1000;
+      const t = freeze > 0 ? freeze : (now - start) / 1000;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const W = Math.round(window.innerWidth * dpr);
       const H = Math.round(window.innerHeight * dpr);
@@ -582,17 +1090,17 @@ export async function playIntro(): Promise<void> {
         cv.width = W;
         cv.height = H;
       }
-      // encaixa o palco logico no centro, cobrindo a janela com o quarto
-      const portraitK = H > W * 1.15;
-      // no celular corta um pouco as laterais do quarto para os brinquedos crescerem
-      const k = portraitK ? W / 372 : Math.min(W / DW, H / 340);
-      // retrato (celular): chao mais baixo e titulo no ceu
+      // retrato (celular): corta um pouco as laterais para os brinquedos
+      // crescerem; chao mais baixo e titulo no ceu
       const portrait = H > W * 1.15;
+      const k = portrait ? W / 372 : Math.min(W / DW, H / 340);
       const oy = portrait ? H * 0.7 - FLOOR * k : H - (DH + 6 - FLOOR) * k - FLOOR * k;
       g.setTransform(k, 0, 0, k, (W - DW * k) / 2, oy);
-      drawRoom(g, t);
+      drawYard(g, t);
       // no celular sobra ceu: o aviao passa mais alto, longe da caixa
       PLANE.y = portrait ? 36 : 84;
+      drawDogfight(g, t);
+      drawPlaneSmoke(g, t);
 
       if (!popped && t > 2.1) {
         popped = true;
@@ -637,7 +1145,7 @@ export async function playIntro(): Promise<void> {
       }
 
       drawTitle(g, t, portrait ? (H * 0.24 - oy) / k : -oy / k + 46, portrait ? (H * 0.93 - oy) / k : DH + 2);
-      if (t > DURATION) finish();
+      if (freeze <= 0 && t > DURATION) finish();
       if (!done || cv.isConnected) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
