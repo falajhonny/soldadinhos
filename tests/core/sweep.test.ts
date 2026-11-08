@@ -183,6 +183,29 @@ describe('varredura de partidas completas', () => {
     }, 600000);
   }
 
+  // telas novas: uma partida em cada, girando os modos novos
+  const NEW_MAPS: MapId[] = ['banheira', 'jardim', 'trem', 'festa', 'escrivaninha', 'sotao', 'arvore', 'garagem'];
+  const NEW_MODES: MatchConfig['mode'][] = ['missao', 'territorio', 'resgate', 'forte', 'mata'];
+  NEW_MAPS.forEach((map, i) => {
+    it(`${map}: partida no modo ${NEW_MODES[i % NEW_MODES.length] ?? 'mata'}`, () => {
+      const { w, turns } = play(
+        {
+          map,
+          mode: NEW_MODES[i % NEW_MODES.length] ?? 'mata',
+          weather: WEATHERS[i % WEATHERS.length] ?? 'sol',
+          kind: i % 2 === 0 ? 'cpu' : 'hot',
+          difficulty: (i % 3) as 0 | 1 | 2,
+          squads: [SQUADS[i % SQUADS.length] ?? [], SQUADS[(i + 1) % SQUADS.length] ?? []],
+          seed: 300 + i,
+        },
+        60 * 60 * 3,
+      );
+      // o robo pode gastar a vez inteira parado: so garante que as vezes andam
+      expect(turns > 1 || w.phase === 'over').toBe(true);
+      expect(w.units.every((u) => Number.isFinite(u.x) && Number.isFinite(u.y))).toBe(true);
+    }, 600000);
+  });
+
   it('campanha contra o chefe', () => {
     const { turns } = play(
       {

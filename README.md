@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 287 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 354 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -155,6 +155,38 @@ usados pela mochila (L).
 | ⛏ Pá | Cada caixa dá 3 cavadas. O soldado cava à frente e abre um buraco do tamanho da cratera da granada. Só cava no chão e não fura aço. |
 
 Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig` (`src/core/world.ts`).
+
+## Telas da casa
+
+Oito telas novas entram na batalha rápida. Cada uma tem um objeto vivo e, às vezes, um chão
+especial. Na tela de escolha, cada mapa e cada modo mostra uma descrição embaixo do botão.
+
+| Tela | O que tem |
+| --- | --- |
+| Banheira | Com o ralo tampado, a água sobe a cada vez. Uma explosão no ralo abre a tampa e a água desce. Os patinhos boiam, vão com o vento e levam quem está em cima. O sabonete escorrega. |
+| Jardim na chuva | Sempre chove. Na lama o soldado anda devagar, gasta mais e a granada não quica. A mangueira atingida espirra água, empurra para a frente e apaga o fogo. |
+| Trenzinho | Da 3ª vez em diante o trem passa pelo trilho e atropela quem estiver nele. Acertar a chave desvia o trem. |
+| Festa | As velas queimam quem encosta. O balão leva o soldado para o alto e estoura, e ele desce de paraquedas. O bolo é macio (crateras maiores). Os presentes no chão trazem mochila a jato. |
+| Escrivaninha | A cola gruda e o soldado não anda nem pula. O grampeador atingido dispara para a frente. |
+| Sótão escuro | Sempre de noite: só se vê perto dos soldados e das lanternas. As teias grudam. A caixa-surpresa pula em quem chega perto. |
+| Casa na árvore | Sempre venta. O pássaro do ninho leva quem chega perto e solta de paraquedas. |
+| Garagem | O ímã puxa granadas, tanques e capacetes, até ser atingido. O óleo escorrega. |
+
+## Modos de jogo
+
+| Modo | Como vencer |
+| --- | --- |
+| Mata-mata | Eliminar todos os inimigos. |
+| General | Derrubar o general inimigo. |
+| Rei da lata | Ficar na lata e fazer 4 pontos. |
+| Bandeira | Encostar na bandeira inimiga. |
+| Missão secreta | Cada time recebe uma missão sorteada: eliminar um alvo, causar 160 de dano, terminar 3 vezes no meio ou eliminar 2 inimigos. A missão da CPU fica escondida. |
+| Conquista | Três bandeirinhas. Quem termina a vez sozinho perto de uma toma o território. Cada território dá 1 ponto por vez e 12 pontos vencem. |
+| Resgate | Um prisioneiro está numa mini cela perto do meio. Uma setinha mostra a cela no começo e depois some. Quem encostar primeiro solta o prisioneiro, e ele entra no time. |
+| Forte de travesseiros | Cada time começa atrás de uma parede de travesseiro. Vence quem pegar a bandeira inimiga. |
+
+Os números ficam em `src/data/gadgets.ts`. As regras dos objetos ficam em `src/core/gadgets.ts`, as
+dos modos em `src/core/modes.ts` e o desenho das telas em `src/render/sceneArt.ts`.
 
 ## O que testar primeiro
 

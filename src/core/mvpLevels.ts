@@ -5,9 +5,10 @@
  */
 
 import { WORLD_H as H, WORLD_W as W } from '../data/constants';
-import { AIR, BRICK, DIRT, GLASS, GRASS, HULL, PLATE, SAND, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, CAKE, CLOTH, DIRT, GLASS, GLUE, GRASS, HULL, MUD, OIL, PLATE, RUBBER, SAND, SOAP, STEEL, TILE, WEB, WOOD, type Material } from '../data/materials';
 import { CARRIER } from '../data/carrier';
-import { TABLE, type MapId } from '../data/maps';
+import { BATHTUB, CAKE_AT, DESK, TABLE, TRACK, TREE, type MapId } from '../data/maps';
+import { BATH } from '../data/gadgets';
 import type { Pond } from './types';
 
 interface Built {
@@ -311,6 +312,165 @@ function buildMesa(b: Builder): void {
   }
 }
 
+/**
+ * Banheira: armarios de madeira dos lados, banheira de porcelana no meio com
+ * agua (a lagoa 0, que sobe e desce) e o pedestal da saboneteira no centro.
+ */
+function buildBath(b: Builder): void {
+  const T = BATHTUB;
+  b.rect(0, W - 1, T.floor, H - 1, TILE);
+  // armarios encostados na banheira
+  b.rect(0, T.x0 - 1, T.shelf, T.floor - 1, WOOD);
+  b.rect(T.x1 + 1, W - 1, T.shelf, T.floor - 1, WOOD);
+  b.rect(0, T.x0 - 1, T.shelf, T.shelf + 1, CLOTH);
+  b.rect(T.x1 + 1, W - 1, T.shelf, T.shelf + 1, CLOTH);
+  // banheira: paredes, borda e fundo
+  b.rect(T.x0, T.x0 + T.wall - 1, T.rim, T.floor - 1, PLATE);
+  b.rect(T.x1 - T.wall + 1, T.x1, T.rim, T.floor - 1, PLATE);
+  b.rect(T.x0, T.x1, T.bottom, T.floor - 1, PLATE);
+  // pedestal da saboneteira
+  const [s0, s1, st] = T.stand;
+  b.rect(s0, s1, st, T.bottom - 1, PLATE);
+  // sabonetes nos armarios e na saboneteira
+  b.rect(58, 72, T.shelf - 5, T.shelf - 1, SOAP);
+  b.rect(440, 454, T.shelf - 5, T.shelf - 1, SOAP);
+  b.rect(s0 + 4, s1 - 4, st - 3, st - 1, SOAP);
+  b.ponds.push({ x0: T.x0 + T.wall, x1: T.x1 - T.wall, level: BATH.start, deep: true });
+}
+
+/** Jardim na chuva: relevo do quintal, pocas, lama nos canteiros. */
+function buildGarden(b: Builder): void {
+  const h = themeHeights(
+    (x) => 150 + 6 * Math.sin(x * 0.025) + 3 * Math.sin(x * 0.09 + 1) - 40 * g(x, 256, 40) - 18 * g(x, 40, 20) - 18 * g(x, 472, 20),
+  );
+  b.digPond(h, 196, 214);
+  b.digPond(h, 298, 316);
+  b.fillHeights(h);
+  b.hollow(256, 244, 268);
+  // lama: os canteiros viram barro nos primeiros pixels
+  for (const [x0, x1] of [
+    [118, 172],
+    [340, 394],
+  ] as const) {
+    for (let x = x0; x <= x1; x++) {
+      const top = b.surfaceAt(x);
+      b.rect(x, x, top, top + 6, MUD);
+    }
+  }
+}
+
+/** Trenzinho: tapete plano, caixas de brinquedo nos cantos e o tunel de terra no meio. */
+function buildTrain(b: Builder): void {
+  const T = TRACK;
+  const h = themeHeights((x) => T.y - 46 * g(x, 256, 34) * (x >= T.tunnel[0] && x <= T.tunnel[1] ? 1 : 0));
+  b.fillHeights(h);
+  // tunel: o trem e os soldados passam por baixo do morro
+  b.rect(T.tunnel[0] - 4, T.tunnel[1] + 4, T.y - 20, T.y - 1, AIR);
+  // caixas de brinquedo
+  b.rect(0, T.x0 - 1, 128, T.y - 1, WOOD);
+  b.rect(T.x1 + 1, W - 1, 128, T.y - 1, WOOD);
+  b.rect(0, T.x0 - 1, 128, 129, CLOTH);
+  b.rect(T.x1 + 1, W - 1, 128, 129, CLOTH);
+  // blocos de montar como trincheira no tapete
+  b.rect(124, 133, T.y - 18, T.y - 1, BRICK);
+  b.rect(379, 388, T.y - 18, T.y - 1, BRICK);
+}
+
+/** Festa: toalha da mesa, bolo de dois andares, embrulhos de presente. */
+function buildParty(b: Builder): void {
+  const C = CAKE_AT;
+  b.fillHeights(themeHeights(() => C.floor));
+  b.rect(C.x0, C.x1, C.top, C.floor - 1, CAKE);
+  const [t0, t1, tt] = C.tier;
+  b.rect(t0, t1, tt, C.top - 1, CAKE);
+  // caixas embrulhadas (cobertura)
+  b.rect(84, 99, C.floor - 16, C.floor - 1, BRICK);
+  b.rect(413, 428, C.floor - 16, C.floor - 1, BRICK);
+}
+
+/**
+ * Escrivaninha: pilhas de livros nos cantos, ponte de lapis e de regua ate o
+ * porta-lapis do meio, poças de cola na mesa.
+ */
+function buildDesk(b: Builder): void {
+  const D = DESK;
+  b.fillHeights(themeHeights(() => D.floor));
+  // livros
+  b.rect(8, 92, D.books, D.floor - 1, CLOTH);
+  b.rect(420, 504, D.books, D.floor - 1, CLOTH);
+  // porta-lapis de metal, oco
+  const [c0, c1] = D.cup;
+  b.rect(c0, c0 + 3, D.books, D.floor - 1, STEEL);
+  b.rect(c1 - 3, c1, D.books, D.floor - 1, STEEL);
+  // lapis (esquerda) e regua (direita) de ponte
+  b.rect(93, c0 - 1, D.books, D.books + 3, WOOD);
+  b.rect(c1 + 1, 419, D.books, D.books + 3, WOOD);
+  // cola derramada
+  b.rect(140, 176, D.floor, D.floor + 2, GLUE);
+  b.rect(336, 372, D.floor, D.floor + 2, GLUE);
+}
+
+/** Teia em losango: so os fios sao teia, o soldado passa por entre eles. */
+function web(b: Builder, x0: number, x1: number, y0: number, y1: number): void {
+  for (let x = x0; x <= x1; x++) {
+    for (let y = y0; y <= y1; y++) {
+      if ((x + y) % 7 === 0 || (x - y + 700) % 7 === 0) b.rect(x, x, y, y, WEB, true);
+    }
+  }
+}
+
+/** Sotao: assoalho, caixas velhas, bau no meio e teias. */
+function buildAttic(b: Builder): void {
+  b.fillHeights(themeHeights(() => 166));
+  b.rect(96, 140, 126, 165, WOOD);
+  b.rect(372, 416, 126, 165, WOOD);
+  b.rect(228, 284, 136, 165, WOOD);
+  // tampas de papelao: da para ficar em cima
+  b.rect(96, 140, 126, 127, CLOTH);
+  b.rect(372, 416, 126, 127, CLOTH);
+  b.rect(228, 284, 136, 137, CLOTH);
+  web(b, 150, 190, 108, 165);
+  web(b, 322, 362, 108, 165);
+}
+
+/** Casa na arvore: chao la embaixo, tronco no meio, casinhas e galhos de madeira. */
+function buildTree(b: Builder): void {
+  const T = TREE;
+  b.fillHeights(themeHeights((x) => T.ground + 2 * Math.sin(x * 0.05)));
+  const [k0, k1] = T.trunk;
+  b.rect(k0, k1, T.top, T.ground + 2, WOOD);
+  // casinhas: assoalho de tabua (piso), mastro e parede de fora
+  b.rect(16, 120, T.deck, T.deck + 5, DIRT);
+  b.rect(392, 496, T.deck, T.deck + 5, DIRT);
+  b.rect(64, 68, T.deck + 6, T.ground + 2, WOOD);
+  b.rect(444, 448, T.deck + 6, T.ground + 2, WOOD);
+  b.rect(16, 19, T.deck - 14, T.deck - 1, WOOD);
+  b.rect(493, 496, T.deck - 14, T.deck - 1, WOOD);
+  // galhos
+  b.rect(120, k0 - 1, T.branch, T.branch + 4, DIRT);
+  b.rect(k1 + 1, 392, T.branch, T.branch + 4, DIRT);
+  b.rect(160, k0 - 1, T.high, T.high + 3, DIRT);
+  b.rect(k1 + 1, 352, T.high, T.high + 3, DIRT);
+}
+
+/** Garagem: piso de cimento, caixa de ferramentas, bancada, pneus e oleo. */
+function buildGarage(b: Builder): void {
+  b.fillHeights(themeHeights(() => 176));
+  b.rect(112, 156, 140, 175, STEEL);
+  b.rect(126, 142, 134, 135, STEEL);
+  b.rect(340, 424, 128, 133, WOOD);
+  b.rect(342, 346, 134, 175, WOOD);
+  b.rect(418, 422, 134, 175, WOOD);
+  b.rect(52, 66, 150, 175, RUBBER);
+  b.rect(456, 470, 150, 175, RUBBER);
+  for (const [x0, x1] of [
+    [180, 226],
+    [286, 332],
+  ] as const) {
+    b.rect(x0, x1, 176, 178, OIL);
+  }
+}
+
 const BUILDERS: Record<MapId, (b: Builder) => void> = {
   quintal: buildSkirmish,
   areia: buildSandbox,
@@ -319,6 +479,14 @@ const BUILDERS: Record<MapId, (b: Builder) => void> = {
   boss1: buildBoss1,
   porta: buildCarrier,
   mesa: buildMesa,
+  banheira: buildBath,
+  jardim: buildGarden,
+  trem: buildTrain,
+  festa: buildParty,
+  escrivaninha: buildDesk,
+  sotao: buildAttic,
+  arvore: buildTree,
+  garagem: buildGarage,
 };
 
 /** Monta o terreno do mapa exatamente como o MVP. */

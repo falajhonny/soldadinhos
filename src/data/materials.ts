@@ -20,6 +20,22 @@ export const ROPE = 10;
 export const PLATE = 11;
 /** Copo de vidro da mesa de jantar. */
 export const GLASS = 12;
+/** Lama do jardim: anda devagar e a granada nao quica. */
+export const MUD = 13;
+/** Sabonete da banheira: escorrega. */
+export const SOAP = 14;
+/** Bolo de aniversario: macio, a explosao abre cratera maior. */
+export const CAKE = 15;
+/** Cola da escrivaninha: gruda quem pisa. */
+export const GLUE = 16;
+/** Teia de aranha do sotao: segura quem encosta; pega fogo. */
+export const WEB = 17;
+/** Mancha de oleo da garagem: escorrega. */
+export const OIL = 18;
+/** Travesseiro, toalha e cobertor: macio e firme. */
+export const CLOTH = 19;
+/** Borracha do pato da banheira. */
+export const RUBBER = 20;
 
 export type Material =
   | typeof AIR
@@ -34,7 +50,15 @@ export type Material =
   | typeof HULL
   | typeof ROPE
   | typeof PLATE
-  | typeof GLASS;
+  | typeof GLASS
+  | typeof MUD
+  | typeof SOAP
+  | typeof CAKE
+  | typeof GLUE
+  | typeof WEB
+  | typeof OIL
+  | typeof CLOTH
+  | typeof RUBBER;
 
 export interface MaterialInfo {
   /** Nome legivel, usado em logs e testes. */
@@ -63,7 +87,35 @@ export const MATERIALS: Readonly<Record<Material, MaterialInfo>> = {
   [ROPE]: { name: 'corda', needsSteelBreaker: false, flammable: true, isFloor: false, crumbles: false },
   [PLATE]: { name: 'porcelana', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
   [GLASS]: { name: 'vidro', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [MUD]: { name: 'lama', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: true },
+  [SOAP]: { name: 'sabonete', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [CAKE]: { name: 'bolo', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: true },
+  [GLUE]: { name: 'cola', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [WEB]: { name: 'teia', needsSteelBreaker: false, flammable: true, isFloor: false, crumbles: false },
+  [OIL]: { name: 'oleo', needsSteelBreaker: false, flammable: true, isFloor: true, crumbles: false },
+  [CLOTH]: { name: 'tecido', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
+  [RUBBER]: { name: 'borracha', needsSteelBreaker: false, flammable: false, isFloor: true, crumbles: false },
 };
 
+/** Chao que escorrega (sabonete, oleo). */
+export const SLIPPERY: ReadonlySet<number> = new Set([SOAP, OIL]);
+/** O que gruda o soldado (cola, teia). */
+export const STICKY: ReadonlySet<number> = new Set([GLUE, WEB]);
+
 /** Tema visual do mapa; muda as cores de terra, capim e fundo. */
-export type Theme = 'yard' | 'sand' | 'kitchen' | 'bedroom';
+export type Theme =
+  | 'yard'
+  | 'sand'
+  | 'kitchen'
+  | 'bedroom'
+  | 'bath'
+  | 'garden'
+  | 'train'
+  | 'party'
+  | 'desk'
+  | 'attic'
+  | 'tree'
+  | 'garage';
+
+/** Temas de dentro de casa: la nao chove. */
+export const INDOOR: ReadonlySet<Theme> = new Set<Theme>(['kitchen', 'bedroom', 'bath', 'train', 'party', 'desk', 'attic', 'garage']);

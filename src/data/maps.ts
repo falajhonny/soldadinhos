@@ -6,6 +6,7 @@
 import { DIRT, SAND, STEEL, BRICK, TILE, type Material, type Theme } from './materials';
 import { CARRIER } from './carrier';
 import { WORLD_W } from './constants';
+import type { GadgetKind, Weather } from '../core/types';
 
 /** Gaussiana subtraida da altura base: morro, ninho ou morrinho. */
 export interface Bump {
@@ -77,8 +78,27 @@ export interface PropSpawn {
   readonly x: number;
 }
 
+/** Onde nasce cada objeto vivo do cenario. */
+export interface GadgetSpawn {
+  readonly kind: GadgetKind;
+  readonly x: number;
+  /** Ausente: em cima do chao. */
+  readonly y?: number;
+  readonly dir?: 1 | -1;
+  /** Comeca ligado (vela acesa, ima ligado). */
+  readonly on?: boolean;
+}
+
 export interface MapDef {
   readonly nome: string;
+  /** Uma linha sobre o mapa, na tela de escolha. */
+  readonly desc?: string;
+  /** Clima fixo do mapa (o jardim tem chuva, o sotao e escuro). */
+  readonly weather?: Weather;
+  /** Objetos vivos do cenario. */
+  readonly gadgets?: readonly GadgetSpawn[];
+  /** Presentes da festa: caixas de mochila a jato ja no chao. */
+  readonly gifts?: readonly number[];
   readonly theme: Theme;
   /** Altura base: este valor somado as senoides. */
   readonly base: number;
@@ -147,6 +167,7 @@ export const TABLE = {
 /** Quintal: mapa de referencia de equilibrio da batalha rapida. */
 const quintal: MapDef = {
   nome: 'Quintal',
+  desc: 'Morro no meio, bunkers de aço e trincheiras. O mapa clássico.',
   theme: 'yard',
   base: 150,
   sines: [
@@ -204,6 +225,7 @@ const quintal: MapDef = {
 /** Caixa de Areia. */
 const caixaDeAreia: MapDef = {
   nome: 'Caixa de Areia',
+  desc: 'Castelo de areia do cáqui e tanque enterrado no meio.',
   theme: 'sand',
   base: 152,
   sines: [
@@ -244,6 +266,7 @@ const caixaDeAreia: MapDef = {
 /** Cozinha: degraus de caixas de papelao e piso de azulejo. */
 const cozinha: MapDef = {
   nome: 'Cozinha',
+  desc: 'Degraus de caixa de papelão e piso de azulejo que não quebra.',
   theme: 'kitchen',
   base: 150,
   sines: [],
@@ -292,6 +315,7 @@ const cozinha: MapDef = {
 /** Quarto: carpete roxo e torres de bloco de montar. */
 const quarto: MapDef = {
   nome: 'Quarto',
+  desc: 'Carpete e torres de bloco de montar.',
   theme: 'bedroom',
   base: 150,
   sines: [
@@ -372,6 +396,7 @@ const boss1: MapDef = {
 /** Porta-avioes: dois porta-avioes de brinquedo na piscina do quintal. */
 const porta: MapDef = {
   nome: 'Porta-aviões',
+  desc: 'Dois porta-aviões na piscina: monte o caça com as peças.',
   theme: 'yard',
   base: CARRIER.deck,
   sines: [],
@@ -401,6 +426,7 @@ const porta: MapDef = {
 /** Mesa de jantar: ninguem pode cair da borda. */
 const mesa: MapDef = {
   nome: 'Mesa de Jantar',
+  desc: 'Pratos, copos e saleiros. Quem cai da mesa está fora.',
   theme: 'kitchen',
   base: TABLE.top,
   sines: [],
@@ -427,7 +453,313 @@ const mesa: MapDef = {
   fall: TABLE.fall,
 };
 
-export type MapId = 'quintal' | 'areia' | 'cozinha' | 'quarto' | 'boss1' | 'porta' | 'mesa';
+/** Banheira: agua que sobe e desce, patos que boiam e sabonete que escorrega. */
+export const BATHTUB = {
+  /** Borda de fora da banheira. */
+  x0: 112,
+  x1: 400,
+  /** Topo da borda e fundo por dentro. */
+  rim: 112,
+  bottom: 182,
+  wall: 10,
+  /** Topo dos armarios dos dois lados. */
+  shelf: 114,
+  /** Pedestal da saboneteira no meio: [x0, x1, topo]. */
+  stand: [244, 268, 118] as const,
+  /** Chao do banheiro. */
+  floor: 206,
+} as const;
+
+const banheira: MapDef = {
+  nome: 'Banheira',
+  desc: 'O ralo e a torneira mexem na água a cada vez; patos de borracha boiam e o sabonete escorrega.',
+  theme: 'bath',
+  base: BATHTUB.shelf,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [16, 40, 64, 90],
+    [496, 472, 448, 422],
+  ],
+  aa: [8, 504],
+  tanks: [],
+  hide: null,
+  props: [],
+  flags: [100, 412],
+  gadgets: [
+    { kind: 'drain', x: 230, y: BATHTUB.bottom - 1 },
+    { kind: 'duck', x: 176, y: 150 },
+    { kind: 'duck', x: 336, y: 150 },
+  ],
+};
+
+/** Jardim na chuva: lama, pocas e mangueiras. */
+const jardim: MapDef = {
+  nome: 'Jardim na chuva',
+  desc: 'Sempre chove. A lama deixa o soldado lento e segura a granada; a mangueira atingida empurra.',
+  theme: 'garden',
+  weather: 'chuva',
+  base: 150,
+  sines: [
+    { amp: 6, freq: 0.025, phase: 0 },
+    { amp: 3, freq: 0.09, phase: 1 },
+  ],
+  bumps: [
+    { x: 256, h: 40, w: 40 },
+    { x: 40, h: 18, w: 20 },
+    { x: 472, h: 18, w: 20 },
+  ],
+  flats: [],
+  foxholes: [],
+  ponds: [
+    [196, 214],
+    [298, 316],
+  ],
+  blocks: [],
+  cavities: [{ x0: 244, x1: 268, top: 9, bottom: 24, at: 256 }],
+  cliff: 10,
+  cliffSlope: 9,
+  slots: [
+    [30, 70, 104, 186],
+    [482, 442, 408, 326],
+  ],
+  aa: [52, 460],
+  tanks: [{ x: 256, buried: true }],
+  hide: 256,
+  props: [
+    { type: 'bucket', x: 226 },
+    { type: 'bucket', x: 286 },
+  ],
+  flags: [14, 498],
+  gadgets: [
+    { kind: 'hose', x: 150, dir: 1 },
+    { kind: 'hose', x: 362, dir: -1 },
+  ],
+};
+
+/** Trenzinho eletrico: o trilho atravessa o tapete do quarto. */
+export const TRACK = { y: 170, x0: 76, x1: 436, tunnel: [214, 298] as const } as const;
+
+const trem: MapDef = {
+  nome: 'Trenzinho elétrico',
+  desc: 'A cada vez um trem atravessa o tapete e atropela quem está no trilho. O túnel protege; a chave desvia o trem.',
+  theme: 'train',
+  base: TRACK.y,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [16, 40, 64, 110],
+    [496, 472, 448, 402],
+  ],
+  aa: [28, 484],
+  tanks: [{ x: 160, broken: true }],
+  hide: 256,
+  props: [
+    { type: 'block', x: 136 },
+    { type: 'block', x: 376 },
+  ],
+  flags: [8, 504],
+  gadgets: [
+    { kind: 'train', x: -60, y: TRACK.y - 1, dir: -1 },
+    { kind: 'switch', x: 330 },
+  ],
+};
+
+/** Festa de aniversario: bolo, velas, baloes e presentes. */
+export const CAKE_AT = { x0: 186, x1: 326, top: 128, tier: [216, 296, 100] as const, floor: 170 } as const;
+
+const festa: MapDef = {
+  nome: 'Festa de aniversário',
+  desc: 'O bolo é macio (cratera maior), as velas queimam, o balão leva o soldado para o alto e os presentes têm mochila a jato.',
+  theme: 'party',
+  base: CAKE_AT.floor,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [20, 46, 72, 104],
+    [492, 466, 440, 408],
+  ],
+  aa: [32, 480],
+  tanks: [],
+  hide: null,
+  props: [],
+  flags: [8, 504],
+  gadgets: [
+    { kind: 'candle', x: 226, on: true },
+    { kind: 'candle', x: 240, on: true },
+    { kind: 'candle', x: 272, on: true },
+    { kind: 'candle', x: 286, on: true },
+    { kind: 'balloon', x: 150 },
+    { kind: 'balloon', x: 362 },
+  ],
+  gifts: [126, 386],
+};
+
+/** Escrivaninha: livros, lapis e regua de ponte, cola e grampeador. */
+export const DESK = { floor: 172, books: 118, cup: [236, 276] as const } as const;
+
+const escrivaninha: MapDef = {
+  nome: 'Escrivaninha',
+  desc: 'Lápis e régua viram pontes entre os livros. A cola gruda quem pisa; o grampeador atingido dispara.',
+  theme: 'desk',
+  base: DESK.floor,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [20, 50, 80, 120],
+    [492, 462, 432, 392],
+  ],
+  aa: [36, 476],
+  tanks: [],
+  hide: 256,
+  props: [],
+  flags: [10, 502],
+  gadgets: [
+    { kind: 'stapler', x: 204, y: DESK.floor - 1, dir: 1 },
+    { kind: 'stapler', x: 308, y: DESK.floor - 1, dir: -1 },
+  ],
+};
+
+/** Sotao escuro: so se ve perto dos soldados e das lanternas. */
+const sotao: MapDef = {
+  nome: 'Sótão escuro',
+  desc: 'Escuro: só se vê perto dos seus soldados e das lanternas. A teia segura; a caixa-surpresa pula.',
+  theme: 'attic',
+  weather: 'noite',
+  base: 166,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [20, 44, 70, 118],
+    [492, 468, 442, 394],
+  ],
+  aa: [34, 478],
+  tanks: [],
+  hide: 256,
+  props: [
+    { type: 'block', x: 88 },
+    { type: 'block', x: 424 },
+  ],
+  flags: [8, 504],
+  gadgets: [
+    { kind: 'jack', x: 204 },
+    { kind: 'jack', x: 308 },
+    { kind: 'lamp', x: 58 },
+    { kind: 'lamp', x: 454 },
+  ],
+};
+
+/** Casa na arvore: plataformas no alto, vento forte e o passaro do ninho. */
+export const TREE = { ground: 204, trunk: [240, 272] as const, top: 70, deck: 112, branch: 130, high: 88 } as const;
+
+const arvore: MapDef = {
+  nome: 'Casa na árvore',
+  desc: 'Casinhas no alto e queda longa. Sempre venta; o pássaro do ninho leva quem chega perto.',
+  theme: 'tree',
+  weather: 'vendaval',
+  base: TREE.ground,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [30, 56, 82, 108],
+    [482, 456, 430, 404],
+  ],
+  aa: [20, 492],
+  tanks: [],
+  hide: null,
+  props: [],
+  flags: [24, 488],
+  gadgets: [{ kind: 'nest', x: 256, y: TREE.top - 1 }],
+};
+
+/** Garagem do pai: oleo, ima gigante e latas de tinta. */
+const garagem: MapDef = {
+  nome: 'Garagem do pai',
+  desc: 'O óleo escorrega, o ímã gigante puxa tanque e capacetes, e a lata de tinta explode colorida.',
+  theme: 'garage',
+  base: 176,
+  sines: [],
+  bumps: [],
+  flats: [],
+  foxholes: [],
+  ponds: [],
+  blocks: [],
+  cavities: [],
+  cliff: 0,
+  cliffSlope: 0,
+  slots: [
+    [18, 44, 72, 96],
+    [494, 468, 444, 396],
+  ],
+  aa: [30, 482],
+  tanks: [{ x: 210, broken: true }],
+  hide: 256,
+  props: [
+    { type: 'barrel', x: 196 },
+    { type: 'barrel', x: 316 },
+  ],
+  flags: [8, 504],
+  gadgets: [{ kind: 'magnet', x: 256, y: 40, on: true }],
+};
+
+export type MapId =
+  | 'quintal'
+  | 'areia'
+  | 'cozinha'
+  | 'quarto'
+  | 'boss1'
+  | 'porta'
+  | 'mesa'
+  | 'banheira'
+  | 'jardim'
+  | 'trem'
+  | 'festa'
+  | 'escrivaninha'
+  | 'sotao'
+  | 'arvore'
+  | 'garagem';
 
 export const MAPS: Readonly<Record<MapId, MapDef>> = {
   quintal,
@@ -437,10 +769,33 @@ export const MAPS: Readonly<Record<MapId, MapDef>> = {
   boss1,
   porta,
   mesa,
+  banheira,
+  jardim,
+  trem,
+  festa,
+  escrivaninha,
+  sotao,
+  arvore,
+  garagem,
 };
 
 /** Mapas disponiveis na batalha rapida. */
-export const SKIRMISH_MAPS: readonly MapId[] = ['quintal', 'areia', 'cozinha', 'quarto', 'porta', 'mesa'];
+export const SKIRMISH_MAPS: readonly MapId[] = [
+  'quintal',
+  'areia',
+  'cozinha',
+  'quarto',
+  'porta',
+  'mesa',
+  'banheira',
+  'jardim',
+  'trem',
+  'festa',
+  'escrivaninha',
+  'sotao',
+  'arvore',
+  'garagem',
+];
 
 /** Objetos de cenario. Especificacao secao 7. */
 export const PROPS: Readonly<

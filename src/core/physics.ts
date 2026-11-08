@@ -25,7 +25,8 @@ import {
 import { ROLES, type ProjectileType } from '../data/roles';
 import { DOCTRINE_VALUES } from '../data/doctrines';
 import { clamp } from './rng';
-import { normalAt, solid, waterY } from './terrain';
+import { matAt, normalAt, solid, waterY } from './terrain';
+import { MUD } from '../data/materials';
 import { part, rand } from './fx';
 import type { Projectile, Unit, World } from './types';
 import { inBoss } from './bossBody';
@@ -117,7 +118,9 @@ export function wetAt(w: World, x: number): boolean {
 }
 
 /** Restituicao do quique conforme o chao e o clima. */
-function restitution(w: World, x: number): number {
+function restitution(w: World, x: number, y: number): number {
+  // lama: a granada afunda e quase nao quica
+  if (matAt(w.terrain, x, y + 2) === MUD) return 0.04;
   if (wetAt(w, x)) return 0.12;
   if (w.weather === 'chuva') return 0.3;
   return 0.5;
@@ -163,7 +166,7 @@ export function stepProj(w: World, p: Projectile, wind: number): ProjStep {
     p.hit = 0;
     const sp = Math.hypot(p.vx, p.vy);
     const n = Math.max(1, Math.ceil(sp));
-    const rest = restitution(w, p.x);
+    const rest = restitution(w, p.x, p.y);
     for (let i = 0; i < n; i++) {
       const nx = p.x + p.vx / n;
       const ny = p.y + p.vy / n;

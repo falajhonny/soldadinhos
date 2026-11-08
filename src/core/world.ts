@@ -43,6 +43,8 @@ import { PROPS, STRUCTURES } from '../data/maps';
 import { AIR, GRASS, SAND, SCORCH, WOOD } from '../data/materials';
 import { Rng, clamp } from './rng';
 import { JETPACK, JETPACK_CALL, SHOVEL, SHOVEL_CALL } from '../data/items';
+import { MUD_WALK } from '../data/gadgets';
+import { muddy, slipAfterStep, stepGadgets, stepSlide, stuck } from './gadgets';
 import {
   carve,
   crumble,
@@ -139,6 +141,7 @@ export function step(w: World, input: FrameInput): void {
   stepVest(w);
   stepBalls(w);
   stepFlight(w, input);
+  stepGadgets(w);
   stepUnits(w);
   stepDig(w);
   stepTanks(w);
@@ -190,7 +193,7 @@ export function step(w: World, input: FrameInput): void {
 
 /** Bandeira: pegar a bandeira inimiga vence na hora (MVP). */
 function checkFlag(w: World): void {
-  if (w.mode !== 'bandeira' || (w.phase !== 'aim' && w.phase !== 'fire')) return;
+  if ((w.mode !== 'bandeira' && w.mode !== 'forte') || (w.phase !== 'aim' && w.phase !== 'fire')) return;
   for (const u of w.units) {
     if (!u.alive || u.hidden || ROLES[u.role].vehicle) continue;
     const f = w.flags.find((fl) => fl.team !== u.team);
@@ -222,6 +225,8 @@ function stepUnits(w: World): void {
       },
     );
     u.moving = false;
+    // sabonete e oleo: continua deslizando depois do passo
+    stepSlide(w, u);
   }
 }
 
@@ -1087,18 +1092,30 @@ function stepAim(w: World, input: FrameInput): void {
     }
   } else if (horiz && w.fuel > 0 && !w.charging) {
     u.facing = dir;
-    if (u.grounded && walkStep(w, u, dir)) {
-      w.fuel -= veh ? FUEL_PER_VEHICLE_STEP : FUEL_PER_STEP;
-      u.moving = true;
-      u.movedThisTurn = true;
-      walkFx(w, u, dir);
+    if (stuck(w, u)) {
+      // cola e teia: nao sai do lugar
+      if (w.frame % 40 === 0) emit(w, { kind: 'banner', text: 'GRUDOU! NÃO DÁ PARA ANDAR' });
+    } else {
+      // lama: anda na metade da velocidade e gasta mais
+      const mud = muddy(w, u);
+      const spd = u.spd;
+      if (mud) u.spd = spd * MUD_WALK.spd;
+      const ok = u.grounded && walkStep(w, u, dir);
+      u.spd = spd;
+      if (ok) {
+        w.fuel -= (veh ? FUEL_PER_VEHICLE_STEP : FUEL_PER_STEP) * (mud ? MUD_WALK.fuel : 1);
+        u.moving = true;
+        u.movedThisTurn = true;
+        walkFx(w, u, dir);
+        if (!veh) slipAfterStep(w, u, dir);
+      }
     }
   } else if (horiz && !w.charging && u.grounded) {
     u.facing = dir;
   }
 
   // pular
-  if (input.jump && !veh && u.grounded && w.fuel >= FUEL_JUMP && !w.charging && !flying(w, u)) {
+  if (input.jump && !veh && u.grounded && w.fuel >= FUEL_JUMP && !w.charging && !flying(w, u) && !stuck(w, u)) {
     u.vy = JUMP_VY;
     u.vx = JUMP_VX * u.facing;
     u.grounded = false;

@@ -17,7 +17,7 @@ import { nameOf, stickerCanvas } from './album';
 import { albumProgress, allStickers, parseKey, VARIANTS, type Album } from '../core/album';
 import { BOSSES, BOSS_ORDER, type BossId } from '../data/bosses';
 
-const MODES: readonly GameMode[] = ['mata', 'vip', 'rei', 'bandeira'];
+const MODES: readonly GameMode[] = ['mata', 'vip', 'rei', 'bandeira', 'missao', 'territorio', 'resgate', 'forte'];
 const WEATHERS: readonly (Weather | 'aleatorio')[] = ['aleatorio', 'sol', 'chuva', 'vendaval', 'noite'];
 
 export interface MenuOptions {
@@ -44,6 +44,13 @@ export interface SquadView {
 export interface SquadChoice {
   squad: RoleId[];
   options: MenuOptions;
+}
+
+/** Descricao do mapa, com o clima fixo quando houver. */
+function mapDesc(id: MapId): string {
+  const m = MAPS[id];
+  const fixed = m.weather ? ` <b>Clima fixo: ${t(`clima.${m.weather}`)}.</b>` : '';
+  return `${m.desc ?? ''}${fixed}`;
 }
 
 export class Menu {
@@ -183,8 +190,10 @@ export class Menu {
           <div class="rgrid">${grid}</div>
           <div class="act"><b>${t('menu.doutrinaSua')}:</b> ${chosen.length > 0 ? chips(docsMine) : '<span class="muted">escolha 4 soldados</span>'}</div>
           ${view.setup ? cycle('mode', t('menu.modo'), t(`modos.${options.mode}`)) : ''}
+          ${view.setup ? `<div class="desc">${t(`modos.${options.mode}Desc`)}</div>` : ''}
           ${view.setup ? cycle('weather', t('menu.clima'), options.weather === 'aleatorio' ? t('menu.aleatorio') : t(`clima.${options.weather}`)) : ''}
           ${view.setup ? cycle('map', t('menu.mapa'), MAPS[options.map].nome) : ''}
+          ${view.setup ? `<div class="desc">${mapDesc(options.map)}</div>` : ''}
           ${view.setup ? cycle('vest', '🦺 COLETE', options.vest ? 'LIGADO' : 'DESLIGADO') : ''}
           ${view.cpu ? cycle('diff', 'CPU', DIFFICULTIES[options.difficulty]?.nome ?? '') : ''}
           <button class="mbtn" data-go ${chosen.length === need ? '' : 'disabled'}>PRONTO ▶ (${chosen.length}/${need})</button>

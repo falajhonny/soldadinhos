@@ -5,7 +5,7 @@
  */
 
 import { WORLD_H, WORLD_W, UNIT_HP, PARA_HP, UNIT_HW, UNIT_HH, WALK_SPEED, WALK_STEP, GENERAL_HP, FUEL, TURN_FRAMES, WATER_START } from '../data/constants';
-import { AIR, DIRT, GRASS, SAND } from '../data/materials';
+import { AIR, DIRT, GRASS, INDOOR, SAND } from '../data/materials';
 import { MAPS, PROPS, STRUCTURES } from '../data/maps';
 import { NAMES, ROLES, type RoleId } from '../data/roles';
 import { doctrinesFor } from '../data/doctrines';
@@ -14,6 +14,8 @@ import { Rng } from './rng';
 import { buildMvpLevel } from './mvpLevels';
 import type { Boss, MatchConfig, TeamId, Unit, World } from './types';
 import { BOSSES, BOSS_HITS, type BossId } from '../data/bosses';
+import { floatDuck, makeGadget } from './gadgets';
+import { setupMode } from './modes';
 
 /** Chefe parado no lugar de partida, com a vida cheia. */
 export function makeBoss(id: BossId, terrain: Uint8Array): Boss {
@@ -120,13 +122,12 @@ export function createWorld(cfg: MatchConfig): World {
   const { terrain, ponds } = buildMvpLevel(cfg.map);
   const rng = new Rng(cfg.seed);
 
+  // alguns mapas tem clima fixo (jardim: chuva; sotao: noite; arvore: vendaval)
   const weather =
-    cfg.weather === 'aleatorio'
-      ? rng.pick(['sol', 'sol', 'chuva', 'vendaval', 'noite'] as const)
-      : cfg.weather;
+    def.weather ??
+    (cfg.weather === 'aleatorio' ? rng.pick(['sol', 'sol', 'chuva', 'vendaval', 'noite'] as const) : cfg.weather);
   // chuva nao faz sentido dentro de casa
-  const finalWeather =
-    weather === 'chuva' && (def.theme === 'kitchen' || def.theme === 'bedroom') ? 'sol' : weather;
+  const finalWeather = weather === 'chuva' && INDOOR.has(def.theme) ? 'sol' : weather;
 
   const units: Unit[] = [];
   for (const team of [0, 1] as TeamId[]) {
@@ -313,6 +314,10 @@ export function createWorld(cfg: MatchConfig): World {
     flame: null,
     flight: null,
     dig: null,
+    gadgets: [],
+    missions: [null, null],
+    zones: [],
+    hint: null,
     react: null,
     turn: { team: 0, foes: [], friends: [], kills: 0, steel: 0, aa: 0, dmg: 0 },
     ai: null,
@@ -329,6 +334,20 @@ export function createWorld(cfg: MatchConfig): World {
     result: null,
     nextProjId: 1,
   };
+
+  // objetos vivos do cenario, presentes da festa e o que o modo pede
+  for (const sp of def.gadgets ?? []) {
+    const y = sp.y ?? surfaceAt(terrain, sp.x) - 1;
+    const g = makeGadget(sp.kind, sp.x, y, sp.dir ?? 1, sp.on ?? false);
+    world.gadgets.push(g);
+    const pond = ponds.find((p) => sp.x >= p.x0 && sp.x <= p.x1);
+    if (g.kind === 'duck' && pond) floatDuck(world, g, pond.level, 0);
+  }
+  for (const x of def.gifts ?? []) {
+    world.crates.push({ x, y: surfaceAt(terrain, x) - 1, vx: 0, vy: 0, type: 'jetpack', para: false, alive: true, gift: true });
+  }
+  setupMode(world, def, rng);
+  world.rngState = rng.save();
 
   markDirty(world, 0, 0, WORLD_W - 1, WORLD_H - 1);
   world.teams[0].lastDocs = doctrinesFor(cfg.squads[0]);

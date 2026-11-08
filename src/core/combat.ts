@@ -24,11 +24,13 @@ import { DOCTRINE_VALUES, doctrinesFor, type DoctrineId } from '../data/doctrine
 import { ROLES, type RoleId } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
 import { Rng, clamp } from './rng';
-import { carve, crumble, matAt, STEEL_BREACH_PIXELS, waterY } from './terrain';
+import { carve, carveMat, crumble, matAt, STEEL_BREACH_PIXELS, waterY } from './terrain';
+import { gadgetsBoom } from './gadgets';
+import { CAKE_BOOM } from '../data/gadgets';
 import { colorFor } from './colors';
 import { boomFx, hexRgb, part, pickFx, pop, punch, rand, shake, smokeFx, tracerFx } from './fx';
 import { PALETTES } from '../data/palettes';
-import { BRICK, STEEL, TILE } from '../data/materials';
+import { BRICK, CAKE, STEEL, TILE } from '../data/materials';
 import type { DamageSource, TeamId, Unit, World } from './types';
 import { BOSSES, BOSS_HITS, BOSS_TEAM } from '../data/bosses';
 import { bossCenter, bossDist, liveBoss } from './bossBody';
@@ -430,6 +432,10 @@ export function explode(w: World, x: number, y: number, boomId: BoomId, src: Dam
   }
   const broken = carve(w, x, y, def.r, def.steel, true);
   crumble(w, x, y, def.r, rng);
+  // festa: o bolo cede mais que o resto
+  if (w.theme === 'party') carveMat(w, x, y, def.r * CAKE_BOOM, CAKE);
+  // telas novas: ralo, mangueira, chave, velas, baloes, grampeador, passaro, ima
+  gadgetsBoom(w, x, y, def.r);
   if (broken > STEEL_BREACH_PIXELS && T) {
     T.steel += broken;
     emit(w, { kind: 'banner', text: 'BARRICADA ROMPIDA!' });
