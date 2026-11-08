@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 283 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 287 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -162,6 +162,27 @@ Abra o jogo, escolha **Batalha rápida vs CPU** e monte um esquadrão com Granad
 tela de esquadrão a doutrina aparece ao vivo: com os dois, você ganha **Artilharia** (+20% de
 explosão). Na batalha, mire no bunker de aço cáqui: a granada rompe, o foguete não. É a ideia central
 do jogo — nenhuma arma resolve tudo sozinha.
+
+## Site e proteção contra IA
+
+O jogo fica em **https://plasticsoldier.app** (Netlify). Não dá para impedir 100% a cópia de um jogo
+de navegador, porque o navegador precisa baixar o código. Por isso o site acumula várias camadas:
+
+| Camada | Onde | O que faz |
+| --- | --- | --- |
+| Bloqueio | `netlify/edge-functions/block-ai.ts` | Devolve 403 aos robôs de IA e copiadores de site conhecidos (GPTBot, ClaudeBot, PerplexityBot, CCBot, HTTrack...). O `robots.txt` continua liberado. |
+| Pedido | `public/robots.txt` | Proíbe os robôs de IA e deixa os buscadores (Google, Bing) indexarem. |
+| Etiquetas | `index.html`, `netlify.toml` | `noai, noimageai` e `tdm-reservation` (reserva de mineração de dados, padrão TDMRep em `/.well-known/tdmrep.json`). |
+| Direitos | `LICENSE`, menu inicial | Todos os direitos reservados, inclusive para treinar IA. |
+| Código | build do Vite | Um só arquivo compactado, sem mapa do código-fonte; o repositório é privado. |
+
+O `npm run dev` e o `npm run preview` aplicam o mesmo bloqueio. Para testar em casa:
+
+```bash
+npm run build && npm run preview
+curl -A GPTBot -i http://localhost:4173/            # 403
+curl -A "Mozilla/5.0 Chrome/140" -I http://localhost:4173/   # 200
+```
 
 ## Fontes
 

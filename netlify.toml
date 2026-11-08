@@ -7,6 +7,13 @@
   # Vite 7 pede Node 20.19+ ou 22.12+
   NODE_VERSION = "22"
 
+# robos de IA: nao treinar nem minerar (o bloqueio de verdade fica em netlify/edge-functions/block-ai.ts)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noai, noimageai"
+    tdm-reservation = "1"
+
 # a folha dos soldadinhos e os icones quase nunca mudam
 [[headers]]
   for = "/intro/*"
