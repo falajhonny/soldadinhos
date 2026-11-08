@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 266 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 287 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -72,8 +72,8 @@ fica salva.
 | ◀ ▶ | andar, mover alvo ou dirigir o veículo | setas, A e D |
 | ▲ ▼ | mirar; o engenheiro troca o projeto | setas, W e S |
 | A | atirar (segurar carrega a força) | X ou espaço |
-| B | pular | Z ou Enter |
-| L | mochila: escolher o soldado do reforço (paraquedista) | Q ou L |
+| B | pular; com a mochila a jato, segurar sobe | Z ou Enter |
+| L | mochila: reforço (paraquedista), mochila a jato ou pá | Q ou L |
 | R | especial da função (vigia, marcar, consertar, sair do tanque/submarino) | E |
 | SELECT | próximo soldado | Shift ou Tab |
 | START | pausa | Esc ou P |
@@ -144,12 +144,45 @@ dourado (12%), transparente (12%) e derretido (6%). Cada chefe derrotado dá tam
 O pacote do fim da partida tem 3 figurinhas na vitória contra a CPU ou na campanha, 1 na derrota e
 2 em dois jogadores. As figurinhas novas aparecem na tela de resultado.
 
+## Itens do avião
+
+Além de remédio, munição, ouro, rádio e peças, a caixa do avião pode trazer dois itens. Os dois são
+usados pela mochila (L).
+
+| Item | O que faz |
+| --- | --- |
+| 🎒 Mochila a jato | Voa por até 7 s. Segurar B sobe; soltar paira; ◀▶ voa para os lados. Dá para mirar e atirar do alto. O vento empurra o soldado parado ou voando. Não passa da metade do mapa (linha vermelha) e não sobe além do teto. Voando por cima de um tanque livre, entra nele. Sem combustível, ou com R, desce de paraquedas sem dano. |
+| ⛏ Pá | Cada caixa dá 3 cavadas. O soldado cava à frente e abre um buraco do tamanho da cratera da granada. Só cava no chão e não fura aço. |
+
+Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig` (`src/core/world.ts`).
+
 ## O que testar primeiro
 
 Abra o jogo, escolha **Batalha rápida vs CPU** e monte um esquadrão com Granadeiro e Bazuqueiro. Na
 tela de esquadrão a doutrina aparece ao vivo: com os dois, você ganha **Artilharia** (+20% de
 explosão). Na batalha, mire no bunker de aço cáqui: a granada rompe, o foguete não. É a ideia central
 do jogo — nenhuma arma resolve tudo sozinha.
+
+## Site e proteção contra IA
+
+O jogo fica em **https://plasticsoldier.app** (Netlify). Não dá para impedir 100% a cópia de um jogo
+de navegador, porque o navegador precisa baixar o código. Por isso o site acumula várias camadas:
+
+| Camada | Onde | O que faz |
+| --- | --- | --- |
+| Bloqueio | `netlify/edge-functions/block-ai.ts` | Devolve 403 aos robôs de IA e copiadores de site conhecidos (GPTBot, ClaudeBot, PerplexityBot, CCBot, HTTrack...). O `robots.txt` continua liberado. |
+| Pedido | `public/robots.txt` | Proíbe os robôs de IA e deixa os buscadores (Google, Bing) indexarem. |
+| Etiquetas | `index.html`, `netlify.toml` | `noai, noimageai` e `tdm-reservation` (reserva de mineração de dados, padrão TDMRep em `/.well-known/tdmrep.json`). |
+| Direitos | `LICENSE`, menu inicial | Todos os direitos reservados, inclusive para treinar IA. |
+| Código | build do Vite | Um só arquivo compactado, sem mapa do código-fonte; o repositório é privado. |
+
+O `npm run dev` e o `npm run preview` aplicam o mesmo bloqueio. Para testar em casa:
+
+```bash
+npm run build && npm run preview
+curl -A GPTBot -i http://localhost:4173/            # 403
+curl -A "Mozilla/5.0 Chrome/140" -I http://localhost:4173/   # 200
+```
 
 ## Fontes
 

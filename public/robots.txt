@@ -1,0 +1,41 @@
+# Plastic Soldiers: Backyard War — https://plasticsoldier.app
+# © 2026 Plastic Soldiers. Todos os direitos reservados.
+# Buscadores podem indexar o site. Robos de IA (treino, busca ou leitura por
+# IA) nao podem coletar nada: codigo, arte, musica ou textos.
+
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: Claude-User
+User-agent: Claude-SearchBot
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Meta-ExternalAgent
+User-agent: Meta-ExternalFetcher
+User-agent: FacebookBot
+User-agent: Amazonbot
+User-agent: cohere-ai
+User-agent: cohere-training-data-crawler
+User-agent: MistralAI-User
+User-agent: AI2Bot
+User-agent: Diffbot
+User-agent: YouBot
+User-agent: DuckAssistBot
+User-agent: ImagesiftBot
+User-agent: omgilibot
+User-agent: Timpibot
+User-agent: VelenPublicWebCrawler
+User-agent: Webzio-Extended
+User-agent: Scrapy
+User-agent: HTTrack
+Disallow: /
+
+User-agent: *
+Allow: /

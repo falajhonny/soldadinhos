@@ -161,11 +161,13 @@ export function callPlane(w: World, drops: PlaneDrop[], dir: 1 | -1): void {
 /** Sorteio do conteudo de uma caixa (MVP randomCrateType). */
 function randomCrateType(rng: Rng): CrateType {
   const r = rng.next();
-  if (r < 0.25) return 'med';
-  if (r < 0.38) return 'ammo';
-  if (r < 0.52) return 'gold';
-  if (r < 0.68) return 'para';
-  if (r < 0.85) return 'parts';
+  if (r < 0.22) return 'med';
+  if (r < 0.33) return 'ammo';
+  if (r < 0.44) return 'gold';
+  if (r < 0.57) return 'para';
+  if (r < 0.69) return 'parts';
+  if (r < 0.79) return 'jetpack';
+  if (r < 0.89) return 'shovel';
   return 'trap';
 }
 
@@ -195,6 +197,8 @@ export function startTurn(w: World): void {
   w.fired = false;
   w.burst = null;
   w.flame = null;
+  w.flight = null;
+  w.dig = null;
   w.react = null;
   w.settle = 0;
   w.retreat = 0;

@@ -123,9 +123,15 @@ export class Hud {
 
     // itens da mochila (MVP updateItems)
     const inv = w.teams[w.cur].inv;
-    if ((inv.para > 0 || inv.parts > 0) && !cpuTurn) {
+    if ((inv.para > 0 || inv.parts > 0 || inv.jetpack > 0 || inv.shovel > 0) && !cpuTurn) {
       this.items.style.display = 'block';
-      this.set(this.items, (inv.para > 0 ? `🪂 L: REFORÇO ×${inv.para} ` : '') + (inv.parts > 0 ? `🔧×${inv.parts}` : ''));
+      this.set(
+        this.items,
+        (inv.para > 0 ? `🪂 L: REFORÇO ×${inv.para} ` : '') +
+          (inv.jetpack > 0 ? `🎒×${inv.jetpack} ` : '') +
+          (inv.shovel > 0 ? `⛏×${inv.shovel} ` : '') +
+          (inv.parts > 0 ? `🔧×${inv.parts}` : ''),
+      );
     } else {
       this.items.style.display = 'none';
     }

@@ -6,7 +6,7 @@ const coverage = process.argv.some((a) => a.startsWith('--coverage'));
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/core/**/*.test.ts'],
+    include: ['tests/core/**/*.test.ts', 'tests/edge/**/*.test.ts'],
     reporters: ['default'],
     env: { COVERAGE: coverage ? '1' : '' },
     // instrumentado e com tudo em paralelo, testes de poucos segundos passam de 5 s

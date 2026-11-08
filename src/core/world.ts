@@ -42,8 +42,10 @@ import { BULLETS, FLAMER, MEDKIT, ROLES, ROLE_ORDER } from '../data/roles';
 import { PROPS, STRUCTURES } from '../data/maps';
 import { AIR, GRASS, SAND, SCORCH, WOOD } from '../data/materials';
 import { Rng, clamp } from './rng';
+import { JETPACK, JETPACK_CALL, SHOVEL, SHOVEL_CALL } from '../data/items';
 import {
   carve,
+  crumble,
   groundAt,
   markDirty,
   matAt,
@@ -136,7 +138,9 @@ export function step(w: World, input: FrameInput): void {
   stepCrates(w);
   stepVest(w);
   stepBalls(w);
+  stepFlight(w, input);
   stepUnits(w);
+  stepDig(w);
   stepTanks(w);
   stepFall(w);
   stepBossIdle(w);
@@ -615,6 +619,12 @@ function openCrate(w: World, c: Crate, u: Unit): void {
     tieRope(w);
   } else if (c.type === 'jetpart') {
     addJetPart(w, u.team);
+  } else if (c.type === 'jetpack') {
+    inv.jetpack++;
+    emit(w, { kind: 'banner', text: '🎒 MOCHILA A JATO! ABRA A MOCHILA (L) PARA VOAR' });
+  } else if (c.type === 'shovel') {
+    inv.shovel += SHOVEL.charges;
+    emit(w, { kind: 'banner', text: `⛏ PÁ! +${SHOVEL.charges} CAVADAS (L)` });
   } else if (c.type === 'parts') {
     inv.parts++;
     emit(w, { kind: 'banner', text: 'PEÇAS DE MONTAR! 🔧 +1' });
@@ -990,7 +1000,8 @@ function stepAim(w: World, input: FrameInput): void {
   }
 
   if (input.nextUnit) nextUnit(w);
-  if (input.special) {
+  // voando, R so desliga o jato (stepFlight); cavando, espera
+  if (input.special && w.flight?.uid !== u.id && !w.dig) {
     if (!w.charging) useSpecial(w, u);
     if (w.fired) return;
   }
@@ -1033,6 +1044,14 @@ function stepAim(w: World, input: FrameInput): void {
       chargeFire(w, input);
     }
     return;
+  }
+
+  // cavando com a pa: espera o buraco abrir
+  if (w.dig && w.dig.uid === u.id) return;
+  // voando: ◀▶ acelera no ar (o empuxo e o vento ficam em stepFlight)
+  if (flying(w, u) && (input.left || input.right) && !w.charging) {
+    u.facing = input.left ? -1 : 1;
+    u.moving = true;
   }
 
   const def = ROLES[u.role];
@@ -1079,7 +1098,7 @@ function stepAim(w: World, input: FrameInput): void {
   }
 
   // pular
-  if (input.jump && !veh && u.grounded && w.fuel >= FUEL_JUMP && !w.charging) {
+  if (input.jump && !veh && u.grounded && w.fuel >= FUEL_JUMP && !w.charging && !flying(w, u)) {
     u.vy = JUMP_VY;
     u.vx = JUMP_VX * u.facing;
     u.grounded = false;
@@ -1125,7 +1144,8 @@ function stepAim(w: World, input: FrameInput): void {
   }
 
   // entrar no tanque ou na lata andando por cima
-  if (!w.fired && u.grounded && !veh && u.moving) {
+  const air = flying(w, u);
+  if (!w.fired && (u.grounded || air) && !veh && u.moving) {
     for (let i = 0; i < w.tanks.length; i++) {
       const t = w.tanks[i];
       if (!t || !t.alive || t.driver >= 0) continue;
@@ -1136,8 +1156,16 @@ function stepAim(w: World, input: FrameInput): void {
         continue;
       }
       const range = t.kind === 'sub' ? STRUCTURES.sub.enterRange : STRUCTURES.tank.enterRange;
-      if (Math.abs(u.x - t.x) < range && Math.abs(u.y - t.y) < (t.kind === 'sub' ? 12 : 8)) {
+      const dy = air ? JETPACK.enterDy : t.kind === 'sub' ? 12 : 8;
+      if (Math.abs(u.x - t.x) < range && Math.abs(u.y - t.y) < dy) {
         if (t.state === 'ok') {
+          if (air) {
+            // pousa direto no tanque: desliga a mochila
+            w.flight = null;
+            u.y = t.y;
+            u.vx = 0;
+            u.vy = 0;
+          }
           enterTank(w, u, i);
           break;
         }
@@ -1155,7 +1183,7 @@ function stepAim(w: World, input: FrameInput): void {
       }
     }
     const h = w.hide;
-    if (u.inTank < 0 && h && inHideZone(w, u) && h.occ < 0 && h.lock <= 0) enterHide(w, u);
+    if (u.inTank < 0 && !air && h && inHideZone(w, u) && h.occ < 0 && h.lock <= 0) enterHide(w, u);
   }
 }
 
@@ -1222,6 +1250,143 @@ function leaveHide(w: World, u: Unit, dir: 1 | -1): void {
   u.vy = -1;
   u.grounded = false;
   u.facing = dir;
+}
+
+/* ------------------------------------------------- mochila a jato e pa */
+
+/** O soldado esta voando com a mochila (jato ligado, nao planando). */
+export function flying(w: World, u: Unit): boolean {
+  return w.flight !== null && w.flight.uid === u.id && !w.flight.glide;
+}
+
+/** Usa um item da mochila no soldado da vez. */
+export function useItem(w: World, item: 'jetpack' | 'shovel'): void {
+  const u = activeUnit(w);
+  const inv = w.teams[w.cur].inv;
+  if (w.phase !== 'aim' || w.fired || !u || !u.alive || u.hidden || u.inTank >= 0 || ROLES[u.role].vehicle) {
+    emit(w, { kind: 'banner', text: 'AGORA NÃO DÁ PARA USAR' });
+    return;
+  }
+  if (w.flight || w.dig) {
+    emit(w, { kind: 'banner', text: 'TERMINE O QUE ESTÁ FAZENDO' });
+    return;
+  }
+  if (item === 'jetpack') {
+    if (inv.jetpack <= 0) {
+      emit(w, { kind: 'banner', text: 'SEM MOCHILA A JATO: ESPERE O AVIÃO 🎒' });
+      return;
+    }
+    inv.jetpack--;
+    w.flight = { uid: u.id, fuel: JETPACK.fuel, glide: false, thrust: true };
+    u.vy = JETPACK.maxUp;
+    u.grounded = false;
+    u.para = false;
+    emit(w, { kind: 'banner', text: '🎒 VOANDO! SEGURE B P/ SUBIR · ◀▶ VOA · A ATIRA · R DESLIGA' });
+    emit(w, { kind: 'sfx', name: 'whoosh' });
+    return;
+  }
+  if (inv.shovel <= 0) {
+    emit(w, { kind: 'banner', text: 'SEM PÁ: ESPERE O AVIÃO ⛏' });
+    return;
+  }
+  if (!u.grounded) {
+    emit(w, { kind: 'banner', text: 'SÓ DÁ PARA CAVAR NO CHÃO' });
+    return;
+  }
+  inv.shovel--;
+  w.dig = { uid: u.id, t: SHOVEL.frames };
+  emit(w, { kind: 'banner', text: `⛏ CAVANDO! (${inv.shovel} CAVADAS RESTAM)` });
+}
+
+/**
+ * Mochila a jato, todo quadro antes da fisica: empuxo segurando B, pairar
+ * sem B, ◀▶ no ar, vento sempre, teto, 7 s de voo e a metade do mapa como
+ * limite. Ao atirar, acabar o tempo ou apertar R, desliga e desce planando.
+ */
+function stepFlight(w: World, input: FrameInput): void {
+  const f = w.flight;
+  if (!f) return;
+  const u = w.units[f.uid];
+  if (!u || !u.alive || u.inTank >= 0 || u.drowned || u.hidden) {
+    w.flight = null;
+    return;
+  }
+  const mine = w.phase === 'aim' && w.cur === u.team && !w.fired;
+  if (!f.glide && (!mine || f.fuel <= 0 || input.special)) {
+    f.glide = true;
+    f.thrust = false;
+    if (!u.grounded) u.para = true;
+    emit(w, { kind: 'banner', text: f.fuel <= 0 ? 'ACABOU O JATO! DESCENDO' : 'JATO DESLIGADO: DESCENDO' });
+    emit(w, { kind: 'sfx', name: 'whoosh' });
+  }
+  if (f.glide) {
+    if (u.grounded && !u.para) w.flight = null;
+    else keepOwnSide(u);
+    return;
+  }
+
+  f.thrust = input.jumpHeld;
+  if (!u.grounded || f.thrust) {
+    f.fuel--;
+    // vertical: B sobe; sem B paira (a fisica soma a gravidade logo depois)
+    let vy = f.thrust ? Math.max(JETPACK.maxUp, u.vy - JETPACK.thrust) : u.vy * 0.85;
+    if (u.y - u.hh <= JETPACK.ceiling && vy < 0) vy = 0;
+    u.vy = vy - G;
+    u.grounded = false;
+    // horizontal: ◀▶ acelera, solto freia; o vento empurra sempre
+    if (input.left || input.right) u.vx += (input.left ? -1 : 1) * JETPACK.accel;
+    else u.vx *= 0.94;
+    u.vx += w.wind * JETPACK.wind;
+    u.vx = clamp(u.vx, -JETPACK.maxVx, JETPACK.maxVx);
+    if (f.thrust && w.frame % 3 === 0) {
+      part(w, u.x - u.facing * 4, u.y - 4, rand(-0.3, 0.3), rand(0.8, 1.6), [255, 190, 60], 14, 0, 1, 2);
+    }
+    if (f.thrust && w.frame % 12 === 0) emit(w, { kind: 'sfx', name: 'whoosh' });
+  }
+  keepOwnSide(u);
+}
+
+/** Ninguem voa para o lado inimigo (trava na metade do mapa) nem sai pela borda. */
+function keepOwnSide(u: Unit): void {
+  const mid = WORLD_W / 2;
+  if (u.x < JETPACK.midGap) {
+    u.x = JETPACK.midGap;
+    u.vx = Math.max(0, u.vx);
+  } else if (u.x > WORLD_W - JETPACK.midGap) {
+    u.x = WORLD_W - JETPACK.midGap;
+    u.vx = Math.min(0, u.vx);
+  }
+  if (u.team === 0 && u.x > mid - JETPACK.midGap) {
+    u.x = mid - JETPACK.midGap;
+    u.vx = Math.min(0, u.vx);
+  } else if (u.team === 1 && u.x < mid + JETPACK.midGap) {
+    u.x = mid + JETPACK.midGap;
+    u.vx = Math.max(0, u.vx);
+  }
+}
+
+/** Pa: depois de cavar um tempo, abre um buraco do tamanho da granada a frente. */
+function stepDig(w: World): void {
+  const d = w.dig;
+  if (!d) return;
+  const u = w.units[d.uid];
+  if (!u || !u.alive) {
+    w.dig = null;
+    return;
+  }
+  d.t--;
+  const x = u.x + u.facing * SHOVEL.ahead;
+  if (d.t % 6 === 0) {
+    emit(w, { kind: 'sfx', name: 'thud' });
+    for (let k = 0; k < 4; k++) part(w, x, u.y - 1, rand(-1.2, 1.2) - u.facing * 0.6, rand(-2.2, -0.8), [150, 110, 70], 30, G, 1, 1);
+  }
+  if (d.t > 0) return;
+  w.dig = null;
+  const rng = new Rng(w.rngState.seed);
+  carve(w, x, u.y + 2, SHOVEL.r, false, false);
+  crumble(w, x, u.y + 2, SHOVEL.r, rng);
+  w.rngState = rng.save();
+  emit(w, { kind: 'banner', text: 'BURACO ABERTO!' });
 }
 
 function enterTank(w: World, u: Unit, i: number): void {
@@ -1878,6 +2043,8 @@ function applyCommands(w: World, input: FrameInput): void {
   }
   if (input.call === JET_CALL) {
     launchJet(w);
+  } else if (input.call === JETPACK_CALL || input.call === SHOVEL_CALL) {
+    useItem(w, input.call === JETPACK_CALL ? 'jetpack' : 'shovel');
   } else if (input.call >= 0 && w.phase === 'aim') {
     const role = ROLE_ORDER[input.call];
     if (w.teams[w.cur].inv.para <= 0) emit(w, { kind: 'banner', text: 'SEM REFORÇO NA MOCHILA: PEGUE UM RÁDIO 📻' });

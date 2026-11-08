@@ -19,6 +19,7 @@ import { colorFor as coreColorFor } from '../../core/colors';
 import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
+import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
 import { activeUnit as coreActive, isCpu, startTurn } from '../../core/turns';
@@ -540,6 +541,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (boss && boss.id !== 'irmao') drawBoss(ctx, boss, boss.x - cx, boss.y - cy + 1, frameN);
     if (vest) drawVest(vest, cx, cy);
     for (const u of units) drawUnit(u, cx, cy);
+    drawGear(cx, cy);
     for (const b of balls) drawBall(b, cx, cy);
     drawFireStuff(cx, cy); drawTools(cx, cy);
     if (game.setup && game.setup.held) { const u = game.setup.held; composeUnit(u); const X = Math.round(u.x - cx), Y = Math.round(u.y - 16 - cy); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(frameN * 0.15) * 0.12); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -14, -8); ctx.restore(); }
@@ -611,6 +613,43 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     ctx.fillStyle = col; for (let y = 0; y < VH; y += 6) ctx.fillRect(tx, y + (frameN >> 2) % 6, 1, 3);
     const ty = surfaceAt(tX) - cy; ctx.fillRect(tx - 3, ty - 8, 7, 1); ctx.fillRect(tx - 2, ty - 7, 5, 1); ctx.fillRect(tx - 1, ty - 6, 3, 1); ctx.fillRect(tx, ty - 5, 1, 1);
     const r = 4 + ((frameN >> 2) % 3); ctx.strokeStyle = col; ctx.strokeRect(tx - r + .5, ty - r + .5 - 1, r * 2, r * 2);
+  }
+  // mochila a jato (nas costas, chama ao subir, combustivel e a linha do meio) e a pa cavando
+  function drawGear(cx, cy) {
+    const F = w.flight;
+    if (F) {
+      const u = units[F.uid];
+      if (u && u.alive && !u.inTank) {
+        const X = Math.round(u.x - cx), Y = Math.round(u.y - cy), bx = X - u.facing * 5;
+        ctx.fillStyle = '#20242a'; ctx.fillRect(bx - 3, Y - 17, 6, 10); ctx.fillStyle = '#7a828c'; ctx.fillRect(bx - 2, Y - 16, 4, 8);
+        ctx.fillStyle = '#d03030'; ctx.fillRect(bx - 2, Y - 16, 2, 7); ctx.fillStyle = '#ff8a8a'; ctx.fillRect(bx - 2, Y - 16, 1, 5);
+        if (F.thrust && !F.glide) {
+          const fl = 3 + (frameN % 4);
+          ctx.fillStyle = '#ff7020'; ctx.fillRect(bx - 1, Y - 7, 3, fl); ctx.fillStyle = '#ffe080'; ctx.fillRect(bx, Y - 7, 1, fl - 1);
+        }
+        if (!F.glide) {
+          // combustivel
+          const k = Math.max(0, F.fuel / JETPACK.fuel);
+          ctx.fillStyle = '#000'; ctx.fillRect(X - 9, Y - 34, 19, 3);
+          ctx.fillStyle = k > 0.5 ? '#60e060' : k > 0.2 ? '#f8d030' : (frameN % 10 < 5 ? '#f04030' : '#802010'); ctx.fillRect(X - 8, Y - 33, Math.round(17 * k), 1);
+          // limite: a metade do mapa
+          const mx = Math.round(W / 2 - cx);
+          if (mx > -2 && mx < VW + 2) {
+            ctx.fillStyle = 'rgba(255,80,80,.55)'; for (let y = (frameN >> 1) % 8; y < VH; y += 8) ctx.fillRect(mx, y, 1, 4);
+          }
+        }
+      }
+    }
+    const D = w.dig;
+    if (D) {
+      const u = units[D.uid];
+      if (u && u.alive) {
+        const X = Math.round(u.x - cx), Y = Math.round(u.y - cy), f = u.facing, a = Math.sin((SHOVEL.frames - D.t) * 0.5);
+        const hx = X + f * Math.round(6 + a * 2), hy = Y - 10 + Math.round(a * 3);
+        ctx.fillStyle = '#5a3a18'; for (let i = 0; i < 8; i++) ctx.fillRect(hx + f * Math.round(i * 0.6), hy + i, 1, 1);
+        ctx.fillStyle = '#a8b0b8'; ctx.fillRect(hx + f * 5 - 2, hy + 7, 4, 3); ctx.fillStyle = '#30343a'; ctx.fillRect(hx + f * 5 - 2, hy + 10, 4, 1);
+      }
+    }
   }
   function drawTools(cx, cy) {
     const u = activeUnit(); if (!u || !u.alive || game.phase !== 'aim' || isCPU(game.cur)) return;
@@ -789,6 +828,21 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       ctx.fillStyle = '#6a4a20'; ctx.fillRect(X - 4, Y - 7, 9, 8); ctx.fillStyle = '#dcc08a'; ctx.fillRect(X - 3, Y - 6, 7, 6);
       ctx.fillStyle = '#a07838'; ctx.fillRect(X - 3, Y - 4, 7, 1); ctx.fillRect(X - 3, Y - 2, 7, 1); ctx.fillStyle = '#5a3a18'; ctx.fillRect(X, Y - 4, 1, 1);
       if (!c.para && frameN % 50 < 25) drawNum('!', X, Y - 16, '#ffe0a0');
+      return;
+    }
+    if (c.type === 'jetpack') {
+      // mochila cinza com dois tanques vermelhos
+      ctx.fillStyle = '#20242a'; ctx.fillRect(X - 5, Y - 9, 11, 10); ctx.fillStyle = '#7a828c'; ctx.fillRect(X - 4, Y - 8, 9, 8);
+      ctx.fillStyle = '#d03030'; ctx.fillRect(X - 4, Y - 8, 3, 7); ctx.fillRect(X + 2, Y - 8, 3, 7); ctx.fillStyle = '#ff8a8a'; ctx.fillRect(X - 4, Y - 8, 1, 6); ctx.fillRect(X + 2, Y - 8, 1, 6);
+      ctx.fillStyle = frameN % 10 < 5 ? '#ffd040' : '#ff7020'; ctx.fillRect(X - 3, Y + 1, 1, 1); ctx.fillRect(X + 3, Y + 1, 1, 1);
+      if (!c.para && frameN % 50 < 25) drawNum('!', X, Y - 18, '#ffe040');
+      return;
+    }
+    if (c.type === 'shovel') {
+      // pa de cabo de madeira
+      ctx.fillStyle = '#5a3a18'; ctx.fillRect(X - 1, Y - 13, 2, 9); ctx.fillStyle = '#a07040'; ctx.fillRect(X - 3, Y - 14, 6, 2);
+      ctx.fillStyle = '#30343a'; ctx.fillRect(X - 3, Y - 5, 7, 6); ctx.fillStyle = '#a8b0b8'; ctx.fillRect(X - 2, Y - 5, 5, 4); ctx.fillStyle = '#e0e6ea'; ctx.fillRect(X - 2, Y - 5, 1, 3);
+      if (!c.para && frameN % 50 < 25) drawNum('!', X, Y - 20, '#ffe040');
       return;
     }
     if (c.type === 'jetpart') {

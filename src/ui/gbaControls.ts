@@ -234,6 +234,7 @@ export class Controls {
     i.firePressed = this.pressed.has('a');
     i.fireReleased = this.released.has('a');
     i.jump = this.pressed.has('b');
+    i.jumpHeld = this.held.has('b');
     i.special = this.pressed.has('r');
     i.nextUnit = this.pressed.has('select');
     i.pointer = this.pointer;

@@ -125,6 +125,7 @@ export class Menu {
         <button class="mbtn" data-k="online">ONLINE<small>Jogue com um amigo pela internet (código da sala)</small></button>
         <button class="mbtn" data-k="album">ÁLBUM DE FIGURINHAS<small>Soldadinhos raros: dourado, transparente, derretido</small></button>
         <div class="small">Teclado: setas/WASD andar e mirar · X ou espaco = A · Z = B · Q = L · E = R · Shift = SELECT · Esc = START</div>
+        <div class="small copy">© 2026 Plastic Soldiers · plasticsoldier.app · todos os direitos reservados</div>
       `);
       this.overlay.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => {
         b.addEventListener('click', () => {
