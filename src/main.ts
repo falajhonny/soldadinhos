@@ -5,6 +5,7 @@
 
 
 import { JET_CALL, jetReady } from './core/carrier';
+import { JETPACK_CALL, SHOVEL_CALL } from './data/items';
 import { ROLES, ROLE_ORDER, type RoleId } from './data/roles';
 import { Rng } from './core/rng';
 import { createWorld, makeUnit } from './core/levels';
@@ -261,6 +262,8 @@ class App {
       'Segure A para carregar a força do tiro; solte para atirar.',
       'Depois de atirar, ainda dá para fugir andando um pouquinho.',
       '📻 Rádio de paraquedas: da rodada 4 em diante, L abre a mochila e você escolhe o soldado do reforço.',
+      '🎒 Mochila a jato (caixa do avião): L e voar. Segure B p/ subir, ◀▶ voa, A atira do alto, R desliga. 7 s de voo, só até a metade do mapa, e o vento empurra.',
+      '⛏ Pá (caixa do avião): L e cavar. Abre na frente do soldado um buraco do tamanho da granada (aço não). 3 cavadas por caixa.',
       '🚢 Seu submarino está enterrado no seu lado (periscópio piscando). Exploda a terra em cima, entre andando por cima e dispare 3 mísseis que a antiaérea não pega.',
       '🪖 Tanque enterrado ou quebrado: cave com explosões ou conserte com o engenheiro (R).',
       '🛢 A lata esconde um soldado: imune e cura 10 por turno.',
@@ -281,9 +284,9 @@ class App {
     if (!mine) return;
     const inv = w.teams[w.cur].inv;
     const jet = jetReady(w, w.cur);
-    if (inv.para <= 0 && !jet) {
+    if (inv.para <= 0 && !jet && inv.jetpack <= 0 && inv.shovel <= 0) {
       this.audio.play('blip');
-      this.hud.pushBanner('SEM REFORÇO: PEGUE UM RÁDIO 📻');
+      this.hud.pushBanner('MOCHILA VAZIA: PEGUE UMA CAIXA DO AVIÃO 📦');
       return;
     }
     this.paused = true;
@@ -298,6 +301,28 @@ class App {
               act: () => {
                 this.pauseBox.close();
                 this.controls.callRole(JET_CALL);
+              },
+            },
+          ]
+        : []),
+      ...(inv.jetpack > 0
+        ? [
+            {
+              label: () => `🎒 MOCHILA A JATO ×${inv.jetpack} (voar 7 s)`,
+              act: () => {
+                this.pauseBox.close();
+                this.controls.callRole(JETPACK_CALL);
+              },
+            },
+          ]
+        : []),
+      ...(inv.shovel > 0
+        ? [
+            {
+              label: () => `⛏ PÁ: CAVAR UM BURACO (${inv.shovel} restam)`,
+              act: () => {
+                this.pauseBox.close();
+                this.controls.callRole(SHOVEL_CALL);
               },
             },
           ]

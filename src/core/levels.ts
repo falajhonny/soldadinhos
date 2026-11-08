@@ -111,7 +111,7 @@ export function makeUnit(
 
 /** Mochila cheia no inicio da partida. */
 function freshInventory(): World['teams'][0]['inv'] {
-  return { para: 0, ladder: 2, shovel: 2, rope: 2, chute: 2, parts: 1 };
+  return { para: 0, ladder: 2, shovel: 0, jetpack: 0, rope: 2, chute: 2, parts: 1 };
 }
 
 /** Cria um mundo pronto para jogar. */
@@ -311,6 +311,8 @@ export function createWorld(cfg: MatchConfig): World {
     bpCool: 0,
     burst: null,
     flame: null,
+    flight: null,
+    dig: null,
     react: null,
     turn: { team: 0, foes: [], friends: [], kills: 0, steel: 0, aa: 0, dmg: 0 },
     ai: null,

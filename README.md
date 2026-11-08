@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 266 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 283 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -72,8 +72,8 @@ fica salva.
 | ◀ ▶ | andar, mover alvo ou dirigir o veículo | setas, A e D |
 | ▲ ▼ | mirar; o engenheiro troca o projeto | setas, W e S |
 | A | atirar (segurar carrega a força) | X ou espaço |
-| B | pular | Z ou Enter |
-| L | mochila: escolher o soldado do reforço (paraquedista) | Q ou L |
+| B | pular; com a mochila a jato, segurar sobe | Z ou Enter |
+| L | mochila: reforço (paraquedista), mochila a jato ou pá | Q ou L |
 | R | especial da função (vigia, marcar, consertar, sair do tanque/submarino) | E |
 | SELECT | próximo soldado | Shift ou Tab |
 | START | pausa | Esc ou P |
@@ -143,6 +143,18 @@ O **álbum de figurinhas** fica no menu inicial. Cada função tem 4 acabamentos
 dourado (12%), transparente (12%) e derretido (6%). Cada chefe derrotado dá também a figurinha dele.
 O pacote do fim da partida tem 3 figurinhas na vitória contra a CPU ou na campanha, 1 na derrota e
 2 em dois jogadores. As figurinhas novas aparecem na tela de resultado.
+
+## Itens do avião
+
+Além de remédio, munição, ouro, rádio e peças, a caixa do avião pode trazer dois itens. Os dois são
+usados pela mochila (L).
+
+| Item | O que faz |
+| --- | --- |
+| 🎒 Mochila a jato | Voa por até 7 s. Segurar B sobe; soltar paira; ◀▶ voa para os lados. Dá para mirar e atirar do alto. O vento empurra o soldado parado ou voando. Não passa da metade do mapa (linha vermelha) e não sobe além do teto. Voando por cima de um tanque livre, entra nele. Sem combustível, ou com R, desce de paraquedas sem dano. |
+| ⛏ Pá | Cada caixa dá 3 cavadas. O soldado cava à frente e abre um buraco do tamanho da cratera da granada. Só cava no chão e não fura aço. |
+
+Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig` (`src/core/world.ts`).
 
 ## O que testar primeiro
 

@@ -231,7 +231,18 @@ export interface Fire {
 }
 
 /** Tipos de caixa de paraquedas (MVP randomCrateType). */
-export type CrateType = 'med' | 'ammo' | 'gold' | 'para' | 'parts' | 'trap' | 'radio' | 'rope' | 'jetpart';
+export type CrateType =
+  | 'med'
+  | 'ammo'
+  | 'gold'
+  | 'para'
+  | 'parts'
+  | 'trap'
+  | 'radio'
+  | 'rope'
+  | 'jetpart'
+  | 'jetpack'
+  | 'shovel';
 
 /** Caixa largada pelo aviao. */
 export interface Crate {
@@ -402,7 +413,10 @@ export interface Crumb {
 export interface Inventory {
   para: number;
   ladder: number;
+  /** Cavadas de pa restantes (cada caixa da 3). */
   shovel: number;
+  /** Mochilas a jato. */
+  jetpack: number;
   rope: number;
   chute: number;
   /** Pecas para montar veiculos. */
@@ -648,6 +662,10 @@ export interface World {
   burst: { uid: number; left: number; t: number; gold: boolean; jit: number; sniper: boolean } | null;
   /** Jato do lanca-chamas em andamento. */
   flame: { uid: number; t: number; gold: boolean } | null;
+  /** Mochila a jato ligada: quem voa, quadros de voo restantes, planando (sem jato) e se o jato esta empurrando. */
+  flight: { uid: number; fuel: number; glide: boolean; thrust: boolean } | null;
+  /** Soldado cavando com a pa: quadros ate o buraco abrir. */
+  dig: { uid: number; t: number } | null;
   /** Vigia disparando. */
   react: { uid: number; targetUid: number; left: number; t: number; first: boolean } | null;
 
@@ -691,6 +709,8 @@ export interface FrameInput {
   /** Botao A soltou neste quadro. */
   fireReleased: boolean;
   jump: boolean;
+  /** Botao B mantido (empuxo da mochila a jato). */
+  jumpHeld: boolean;
   special: boolean;
   nextUnit: boolean;
   /** Alvo apontado no mapa (radio / paraquedista). */
@@ -716,6 +736,7 @@ export function emptyInput(): FrameInput {
     firePressed: false,
     fireReleased: false,
     jump: false,
+    jumpHeld: false,
     special: false,
     nextUnit: false,
     pointer: null,

@@ -31,6 +31,7 @@ const BITS: readonly (keyof FrameInput)[] = [
   'special',
   'nextUnit',
   'pass',
+  'jumpHeld',
 ];
 
 interface Packed {
