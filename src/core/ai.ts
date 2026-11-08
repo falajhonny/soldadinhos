@@ -7,7 +7,8 @@
  */
 
 import { AI_WEIGHTS, DIFFICULTIES } from '../data/difficulty';
-import { G, JUMP_VX, JUMP_VY } from '../data/constants';
+import { G, JUMP_VX, JUMP_VY, WORLD_W } from '../data/constants';
+import { MISSION, TERRITORY } from '../data/gadgets';
 import { BOOMS, type BoomId } from '../data/booms';
 import { BULLETS, FLAMER, MEDKIT, ROLES } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
@@ -325,8 +326,33 @@ export function crateBonus(w: World, team: TeamId, p: { uid: number; dir: number
   if (vest && vest.holder < 0 && !vest.para && vest.x >= x0 && vest.x <= x1 && Math.abs(vest.y - u.y) < 30) {
     v += VEST_VALUE;
   }
+  return v + goalBonus(w, team, u, x0, x1, u.x + p.dir * p.dist);
+}
+
+/** Pontos dos objetivos dos modos: cela, territorios, bandeira e o meio do mapa. */
+function goalBonus(w: World, team: TeamId, u: Unit, x0: number, x1: number, endX: number): number {
+  let v = 0;
+  // resgate: passar pela cela solta o prisioneiro para o nosso time
+  for (const g of w.gadgets) {
+    if (g.kind === 'cell' && !g.used && g.x >= x0 && g.x <= x1 && Math.abs(g.y - u.y) < 30) v += GOAL_VALUES.cell;
+  }
+  // conquista: terminar num territorio que ainda nao e nosso
+  if (w.mode === 'territorio') {
+    for (const z of w.zones) if (z.owner !== team && Math.abs(endX - z.x) <= TERRITORY.r - 4) v += GOAL_VALUES.zone;
+  }
+  // bandeira e forte: encostar na bandeira inimiga vence na hora
+  if (w.mode === 'bandeira' || w.mode === 'forte') {
+    const f = w.flags.find((fl) => fl.team !== team);
+    if (f && f.x >= x0 && f.x <= x1) v += GOAL_VALUES.flag;
+  }
+  // missao secreta de ficar no meio
+  const m = w.missions[team];
+  if (w.mode === 'missao' && m?.kind === 'centro' && Math.abs(endX - WORLD_W / 2) <= MISSION.centroR - 4) v += GOAL_VALUES.center;
   return v;
 }
+
+/** Quanto vale cada objetivo de modo para a CPU. */
+const GOAL_VALUES = { cell: 60, zone: 22, flag: 120, center: 18 } as const;
 
 /** Pontos de ir pegar o colete salva-vidas. */
 const VEST_VALUE = 70;

@@ -27,13 +27,21 @@
   },
   "modos": {
     "mata": "Mata-mata",
-    "mataDesc": "eliminar todos os inimigos",
+    "mataDesc": "Vence quem eliminar todos os soldados do outro time. Use o terreno, o vento e as caixas do avião.",
     "vip": "Proteja o General",
-    "vipDesc": "derrubar o General inimigo",
+    "vipDesc": "O primeiro soldado de cada time é o General, com mais vida. Derrube o General inimigo e proteja o seu: se ele cair, você perde.",
     "rei": "Rei da Lata",
-    "reiDesc": "4 pontos ocupando a lata",
+    "reiDesc": "Quem termina a vez dentro da lata ganha 1 ponto; 4 pontos vencem. A lata cura, mas tomba depois de 3 vezes.",
     "bandeira": "Bandeira",
-    "bandeiraDesc": "encostar na bandeira inimiga"
+    "bandeiraDesc": "Encoste na bandeira do outro time e vença na hora. Eliminar todo mundo também vale.",
+    "missao": "Missão secreta",
+    "missaoDesc": "Cada time recebe uma missão escondida: eliminar um soldado certo, causar muito estrago, ficar no meio do mapa ou derrubar 2 inimigos. Quem cumprir primeiro vence.",
+    "territorio": "Conquista",
+    "territorioDesc": "3 bandeirinhas no mapa. Fique perto de uma sem inimigos por perto para dominá-la; cada uma sua vale 1 ponto no fim de cada vez. 12 pontos vencem.",
+    "resgate": "Resgate",
+    "resgateDesc": "Um soldado está preso numa cela no meio do mapa. Chegue nela primeiro: ele sai e entra no seu time. Depois, vence quem eliminar o outro time.",
+    "forte": "Forte de travesseiros",
+    "forteDesc": "Cada time começa atrás de uma parede de travesseiros. Defenda a sua bandeira e encoste na bandeira inimiga para vencer."
   },
   "clima": {
     "sol": "Sol",

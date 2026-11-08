@@ -27,6 +27,8 @@ import { cheer, emit, heal, hurt, teamDoctrines } from './combat';
 import { surfaceAt } from './terrain';
 import { vestDropX, vestTick, vestWinner } from './vest';
 import { carrierDrops, jetTurn } from './carrier';
+import { gadgetsTurnStart } from './gadgets';
+import { modeEndTurn, modeTurnStart, modeWinner } from './modes';
 import type { CrateType, PlaneDrop, TeamId, World } from './types';
 
 /** Unidade ativa do time da vez. */
@@ -206,6 +208,8 @@ export function startTurn(w: World): void {
   w.used = {};
 
   rollWind(w, rng);
+  // telas novas: agua da banheira, trem, passaro, ima
+  gadgetsTurnStart(w, rng);
 
   // a vigia do proprio time expira
   for (const u of w.units) if (u.team === team) u.guard = null;
@@ -354,6 +358,7 @@ export function startTurn(w: World): void {
         ? `VEZ DO ${TEAM_NAMES[team]}`
         : 'SUA VEZ!',
   });
+  modeTurnStart(w, !isCpu(w, team));
   emit(w, { kind: 'sfx', name: 'sel' });
   w.rngState = rng.save();
 }
@@ -401,6 +406,9 @@ export function checkWin(w: World): 'win' | 'lose' | 'draw' | null {
     if (v1 && !v1.alive) return 'win';
     if (v0 && !v0.alive) return 'lose';
   }
+  // missao secreta e conquista
+  const mw = modeWinner(w);
+  if (mw !== null) return mw === 0 ? 'win' : 'lose';
   if (!a0 && !a1) return 'draw';
   if (!a1) return 'win';
   if (!a0) return 'lose';
@@ -440,6 +448,7 @@ export function endTurn(w: World): void {
     }
   }
 
+  modeEndTurn(w);
   vestTick(w);
   const res = checkWin(w);
   if (res) {

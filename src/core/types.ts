@@ -18,7 +18,72 @@ export type Phase = 'setup' | 'brief' | 'intro' | 'aim' | 'fire' | 'boss' | 'ove
 
 export type Weather = 'sol' | 'chuva' | 'vendaval' | 'noite';
 
-export type GameMode = 'mata' | 'vip' | 'rei' | 'bandeira';
+export type GameMode = 'mata' | 'vip' | 'rei' | 'bandeira' | 'missao' | 'territorio' | 'resgate' | 'forte';
+
+/** Objetos vivos do cenario das telas novas. Numeros em data/gadgets.ts. */
+export type GadgetKind =
+  | 'drain'
+  | 'duck'
+  | 'hose'
+  | 'train'
+  | 'switch'
+  | 'candle'
+  | 'balloon'
+  | 'stapler'
+  | 'jack'
+  | 'lamp'
+  | 'nest'
+  | 'magnet'
+  | 'cell';
+
+export interface Gadget {
+  kind: GadgetKind;
+  x: number;
+  y: number;
+  /** Ligado, aceso, aberto ou em movimento, conforme o tipo. */
+  on: boolean;
+  /** Contador de quadros do efeito em curso. */
+  t: number;
+  dir: 1 | -1;
+  /** Unidade carregada/presa (balao, passaro) ou -1. */
+  uid: number;
+  /** Ja gasto: balao estourado, caixa-surpresa aberta, cela aberta, passaro espantado. */
+  used: boolean;
+  /** Destino ou limites (passaro: destino; ralo: nivel minimo/maximo da agua). */
+  tx: number;
+  ty: number;
+  /** Unidades ja atingidas nesta passagem do trem. */
+  hit: number[];
+  /** Posicao da parte que se move (passaro, balao). */
+  px: number;
+  py: number;
+  /** Funcao do prisioneiro da cela. */
+  role?: RoleId;
+}
+
+/** Missao secreta de um time. */
+export interface Mission {
+  kind: 'alvo' | 'estrago' | 'centro' | 'baixas';
+  /** Unidade inimiga a eliminar (missao 'alvo'). */
+  target: number;
+  need: number;
+  have: number;
+}
+
+/** Territorio do modo Conquista. */
+export interface Zone {
+  x: number;
+  owner: TeamId | -1;
+}
+
+/** Aviso com setinha no comeco da partida (resgate e afins). */
+export interface Hint {
+  x: number;
+  y: number;
+  /** Quadros restantes. */
+  t: number;
+  text: string;
+}
 
 export type MatchKind = 'cpu' | 'hot' | 'campanha';
 
@@ -118,6 +183,8 @@ export interface Unit {
   jumpIn: number;
   /** No ar so pelo pulinho da comemoracao (nao segura a troca de vez). */
   cheerHop?: boolean;
+  /** Escorregando no sabonete/oleo: px que ainda vai deslizar (sinal = lado). */
+  slide?: number;
   /** Lugar onde a mao da crianca poe o soldado na montagem. */
   slotX: number;
   slotY: number;
@@ -255,6 +322,8 @@ export interface Crate {
   alive: boolean;
   /** Radio de reforco: so o time dono pega. */
   team?: TeamId;
+  /** Presente da festa de aniversario (so muda o desenho). */
+  gift?: boolean;
 }
 
 /** Bola de futebol que atravessa o campo. */
@@ -666,6 +735,14 @@ export interface World {
   flight: { uid: number; fuel: number; glide: boolean; thrust: boolean } | null;
   /** Soldado cavando com a pa: quadros ate o buraco abrir. */
   dig: { uid: number; t: number } | null;
+  /** Objetos vivos do cenario (telas novas e cela do resgate). */
+  gadgets: Gadget[];
+  /** Missao secreta de cada time (modo Missao secreta). */
+  missions: [Mission | null, Mission | null];
+  /** Territorios (modo Conquista). */
+  zones: Zone[];
+  /** Setinha de aviso do comeco da partida. */
+  hint: Hint | null;
   /** Vigia disparando. */
   react: { uid: number; targetUid: number; left: number; t: number; first: boolean } | null;
 

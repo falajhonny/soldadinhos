@@ -19,6 +19,7 @@ import { colorFor as coreColorFor } from '../../core/colors';
 import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
+import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
 import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
@@ -510,6 +511,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (game.weatherNow === 'sol' || game.weatherNow === 'vendaval') { const sx2 = Math.round(VW - 40 - cx * 0.03), sy2 = Math.round(26 - cy * 0.1); ctx.globalAlpha = 0.25; disk(sx2, sy2, 16, '#fff8c8'); ctx.globalAlpha = 0.5; disk(sx2, sy2, 11, '#fff4b0'); ctx.globalAlpha = 1; disk(sx2, sy2, 8, '#fff8d8'); }
     if (game.theme === 'kitchen' || game.theme === 'bedroom') drawIndoorBack(cx, cy);
     else if (game.theme === 'sand') { drawBeachBack(cx, cy); }
+    else if (NEW_THEMES.has(game.theme)) drawSceneBack(ctx, game.theme, cx, cy, VW, VH, frameN);
     if (game.theme === 'yard') {
       [[40, 40, '#a8c8e8', 'A'], [150, 30, '#b8d0ea', 'B'], [300, 46, '#a8c8e8', 'C'], [420, 36, '#b8d0ea', 'D']].forEach(([x, y, c, l]) => {
         const X = Math.round(x + bx), Y = Math.round(y + by);
@@ -520,7 +522,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       for (let x = Math.floor(-fx2 / 14) * 14 - 14; x < VW - fx2 + 14; x += 14) { const X = Math.round(x + fx2); ctx.fillStyle = '#d9b88a'; ctx.fillRect(X, fy, 12, 140); ctx.fillRect(X + 2, fy - 3, 8, 3); ctx.fillRect(X + 4, fy - 5, 4, 2); ctx.fillStyle = '#c4a274'; ctx.fillRect(X + 10, fy, 2, 140); }
       ctx.fillStyle = '#c4a274'; ctx.fillRect(0, fy + 14, VW, 3); ctx.fillRect(0, fy + 50, VW, 3);
       ctx.fillStyle = '#8a7050'; for (let x = Math.floor(-fx2 / 14) * 14 - 14; x < VW - fx2 + 14; x += 14) { const X = Math.round(x + fx2); ctx.fillRect(X + 5, fy + 15, 1, 1); ctx.fillRect(X + 5, fy + 51, 1, 1); }
-    } else { drawKidFace(cx, cy); drawThemeFront(cx, cy); }
+    } else { drawKidFace(cx, cy); if (NEW_THEMES.has(game.theme)) drawSceneFront(ctx, game.theme, cx, cy, VW, VH); else drawThemeFront(cx, cy); }
     drawKidFingers(cx, cy);
     for (const p of planes) drawPlane(p, cx, cy);
     for (const p of projs) if (p.delay > 0 && p.bomberDir) drawBomber(p.x - p.bomberDir * BOMBER_V * p.delay, p.bomberDir, cx, cy, true);
@@ -530,6 +532,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     ctx.drawImage(tcan, -cx, -cy);
     for (const p of w.crumbs) { ctx.fillStyle = rgb(colorFor(p.m, Math.round(p.x), Math.round(p.y))); ctx.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), 1, 1); }
     drawGrass(cx, cy);
+    drawRails(ctx, w, cx, cy, VW);
     for (const f of flags) drawFlag(f, cx, cy);
     for (const z of wets) drawSprinkler(z, cx, cy);
     if (hide) drawHide(cx, cy);
@@ -537,11 +540,13 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const t of tanks) drawTank(t, cx, cy);
     drawJets(cx, cy);
     drawProps(cx, cy);
+    drawGadgets(ctx, w, cx, cy, frameN);
     for (const c of crates) drawCrate(c, cx, cy);
     if (boss && boss.id !== 'irmao') drawBoss(ctx, boss, boss.x - cx, boss.y - cy + 1, frameN);
     if (vest) drawVest(vest, cx, cy);
     for (const u of units) drawUnit(u, cx, cy);
     drawGear(cx, cy);
+    drawGadgetsTop(ctx, w, cx, cy, frameN);
     for (const b of balls) drawBall(b, cx, cy);
     drawFireStuff(cx, cy); drawTools(cx, cy);
     if (game.setup && game.setup.held) { const u = game.setup.held; composeUnit(u); const X = Math.round(u.x - cx), Y = Math.round(u.y - 16 - cy); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(frameN * 0.15) * 0.12); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -14, -8); ctx.restore(); }
@@ -595,6 +600,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawStreaks(0.6);
     drawWeatherFront(cx, cy);
     for (const l of leaves) { ctx.fillStyle = l.c; const X = Math.round(l.x), Y = Math.round(l.y); if (Math.sin(l.p * 2) > 0) ctx.fillRect(X, Y, 2, 1); else ctx.fillRect(X, Y, 1, 2); }
+    drawDark(ctx, w, cx, cy, VW, VH, w.matchKind === 'hot' ? w.cur : 0);
+    drawModeMarks(ctx, w, cx, cy, frameN, VW, VH, drawWord);
     for (const p of pops) if (p.txt) drawNum(p.txt, p.x - cx, p.y - cy, p.col);
     ctx.fillStyle = vign; ctx.fillRect(0, 0, VW, VH);
     drawMini(cx, cy);
@@ -810,6 +817,14 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
 
   function drawCrate(c, cx, cy) {
     const X = Math.round(c.x - cx), Y = Math.round(c.y - cy); if (X < -20 || X > VW + 20) return;
+    if (c.gift && !c.para) {
+      // presente embrulhado com laco
+      ctx.fillStyle = '#20242a'; ctx.fillRect(X - 7, Y - 11, 15, 12); ctx.fillStyle = '#e04880'; ctx.fillRect(X - 6, Y - 10, 13, 10);
+      ctx.fillStyle = '#f8e040'; ctx.fillRect(X - 1, Y - 10, 3, 10); ctx.fillRect(X - 6, Y - 6, 13, 2);
+      ctx.fillRect(X - 4, Y - 14, 3, 3); ctx.fillRect(X + 2, Y - 14, 3, 3);
+      if (frameN % 50 < 25) drawNum('?', X, Y - 20, '#ffe040');
+      return;
+    }
     if (c.para) {
       ctx.strokeStyle = '#e8e8e8'; ctx.beginPath(); ctx.moveTo(X - 3 + .5, Y - 6); ctx.lineTo(X - 6 + .5, Y - 14); ctx.moveTo(X + 3 + .5, Y - 6); ctx.lineTo(X + 6 + .5, Y - 14); ctx.stroke();
       for (let i = -7; i <= 7; i++) { const h = Math.round(Math.sqrt(49 - i * i) * 0.6); ctx.fillStyle = (Math.floor((i + 7) / 3) % 2) ? '#f0f0f0' : '#d04040'; ctx.fillRect(X + i, Y - 15 - h, 1, h + 1); }

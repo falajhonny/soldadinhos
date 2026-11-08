@@ -3,7 +3,7 @@
  * porque os detritos das explosoes e dos tiros usam a cor do chao atingido.
  */
 
-import { BRICK, DIRT, GLASS, GRASS, HULL, PLATE, ROPE, SAND, SCORCH, STEEL, TILE, WOOD, type Theme } from '../data/materials';
+import { BRICK, CAKE, CLOTH, DIRT, GLASS, GLUE, GRASS, HULL, MUD, OIL, PLATE, ROPE, RUBBER, SAND, SCORCH, SOAP, STEEL, TILE, WEB, WOOD, type Theme } from '../data/materials';
 import { CARRIER } from '../data/carrier';
 import { hash } from './terrain';
 
@@ -18,6 +18,8 @@ const BRICK_PAL: readonly Rgb3[] = [
 
 export function colorFor(th: Theme, m: number, x: number, y: number): Rgb3 {
   const n = hash(x, y);
+  const nu = newColor(th, m, x, y, n);
+  if (nu) return nu;
   if (th === 'sand' && (m === DIRT || m === GRASS)) {
     const v = (n * 20) | 0;
     const d = Math.min(26, (y - 120) * 0.12);
@@ -114,4 +116,85 @@ export function colorFor(th: Theme, m: number, x: number, y: number): Rgb3 {
     return [176 + v, 220 + v, 236];
   }
   return [0, 0, 0];
+}
+
+const BOOKS: readonly Rgb3[] = [
+  [190, 50, 50],
+  [50, 90, 170],
+  [60, 140, 80],
+  [220, 170, 40],
+];
+
+/** Chao das telas novas e os materiais novos; null = usa as cores de sempre. */
+function newColor(th: Theme, m: number, x: number, y: number, n: number): Rgb3 | null {
+  const v = (n * 14) | 0;
+  if (m === DIRT || m === GRASS) {
+    switch (th) {
+      case 'garden':
+        if (m === GRASS) return [70 + v, 140 + v, 50];
+        return n > 0.97 ? [150, 120, 90] : [104 + v - Math.min(24, (y - 120) * 0.12), 66 + v * 0.6, 38 + v * 0.3];
+      case 'train':
+        // tapete de estradinhas
+        if (m === GRASS) return [210, 70, 60];
+        if (y % 16 === 8 && x % 10 < 6) return [240, 230, 120];
+        return ((x >> 4) + (y >> 4)) % 2 ? [70 + v, 140 + v, 150 + v] : [60 + v, 120 + v, 140 + v];
+      case 'party':
+        // toalha listrada
+        if (m === GRASS) return y % 2 ? [255, 255, 255] : [250, 200, 220];
+        return (x >> 3) % 2 ? [250, 180 + v, 200] : [252, 240, 244];
+      case 'desk':
+        if (m === GRASS) return [204, 150, 96];
+        return y % 5 === 0 ? [140, 92, 52] : [176 + v, 122 + v, 72 + v];
+      case 'attic':
+        if (m === GRASS) return [150, 108, 66];
+        if (x % 24 === 0 || y % 7 === 0) return [70, 46, 26];
+        return [118 + v, 82 + v, 48 + v];
+      case 'tree':
+        // assoalho das casinhas e galhos no alto; terra la embaixo
+        if (y < 190) return m === GRASS || y % 5 === 0 ? [110, 72, 40] : [156 + v, 104 + v, 58 + v];
+        if (m === GRASS) return [96 + v, 160 + v, 56];
+        return [132 + v, 88 + v, 50 + v];
+      case 'garage':
+        if (m === GRASS) return [176, 176, 170];
+        if (n > 0.96) return [96, 96, 92];
+        return [140 + v, 140 + v, 136 + v];
+      case 'bath':
+        return [210 + v, 220 + v, 226];
+      default:
+        return null;
+    }
+  }
+  switch (m) {
+    case MUD:
+      return n > 0.92 ? [140, 108, 74] : [86 + v, 58 + v, 34 + v * 0.5];
+    case SOAP:
+      return y % 3 === 0 ? [255, 236, 244] : [244, 170 + v, 200];
+    case CAKE:
+      if (n > 0.965) return BOOKS[(n * 400) % 4 | 0] ?? [255, 255, 255];
+      return y % 10 < 2 ? [252, 238, 214] : [214 + v, 120 + v, 140 + v];
+    case GLUE:
+      return n > 0.8 ? [255, 255, 255] : [228, 234, 226];
+    case WEB:
+      return [214, 214, 226];
+    case OIL:
+      return n > 0.86 ? [90 + v * 2, 60, 130] : [28 + v, 28 + v, 36 + v];
+    case CLOTH: {
+      if (th === 'desk') {
+        // lombadas de livro: uma cor por livro, pagina clara na borda
+        const c = BOOKS[Math.floor(y / 9) % 4] ?? [0, 0, 0];
+        if (y % 9 === 0) return [240, 234, 214];
+        return [c[0] + v, c[1] + v, c[2] + v];
+      }
+      if (th === 'attic') return y % 2 ? [176 + v, 136 + v, 86] : [196, 156, 100];
+      if (th === 'bath') return (x >> 2) % 2 ? [120, 190, 230] : [240, 248, 255];
+      // travesseiro do forte e tampas de caixa
+      if ((x + y) % 11 === 0) return [180, 190, 220];
+      return [236 + (v >> 1), 238 + (v >> 1), 252];
+    }
+    case RUBBER:
+      if (th === 'garage') return y % 4 === 0 ? [70, 70, 74] : [32 + v, 32 + v, 36 + v];
+      return n > 0.9 ? [255, 240, 140] : [250, 206 + v, 40];
+    default:
+      return null;
+  }
 }

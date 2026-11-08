@@ -7,7 +7,7 @@
  */
 
 import { G, WORLD_H, WORLD_W } from '../data/constants';
-import { AIR, BRICK, DIRT, GLASS, GRASS, HULL, PLATE, SCORCH, STEEL, TILE, type Material } from '../data/materials';
+import { AIR, BRICK, DIRT, GRASS, MATERIALS, SCORCH, STEEL, TILE, WEB, type Material } from '../data/materials';
 import { clamp, type Rng } from './rng';
 import type { World } from './types';
 
@@ -28,7 +28,9 @@ export function solid(t: Uint8Array, x: number, y: number): boolean {
   const iy = Math.floor(y);
   if (ix < 0 || ix >= WORLD_W || iy < 0) return false;
   if (iy >= WORLD_H) return true;
-  return t[iy * WORLD_W + ix] !== AIR;
+  const m = t[iy * WORLD_W + ix];
+  // a teia do sotao se desenha e gruda, mas nao segura o corpo
+  return m !== AIR && m !== WEB;
 }
 
 /** Marca uma regiao como alterada, para o render repintar. */
@@ -163,18 +165,35 @@ export function groundAt(t: Uint8Array, x: number): number {
   const ix = clamp(Math.round(x), 0, WORLD_W - 1);
   for (let y = 0; y < WORLD_H; y++) {
     const m = t[y * WORLD_W + ix] as Material;
-    if (m === DIRT || m === GRASS || m === TILE || m === HULL || m === PLATE || m === GLASS) return y;
+    if (m !== AIR && MATERIALS[m].isFloor) return y;
   }
   return WORLD_H;
 }
 
-/** Primeiro pixel solido de qualquer material. */
+/** Primeiro pixel solido de qualquer material (a teia nao conta). */
 export function surfaceAt(t: Uint8Array, x: number): number {
   const ix = clamp(Math.round(x), 0, WORLD_W - 1);
   for (let y = 0; y < WORLD_H; y++) {
-    if (t[y * WORLD_W + ix] !== AIR) return y;
+    const m = t[y * WORLD_W + ix];
+    if (m !== AIR && m !== WEB) return y;
   }
   return WORLD_H;
+}
+
+/** Tira so um material num circulo (o bolo, que cede mais que o resto). */
+export function carveMat(w: World, cx: number, cy: number, r: number, mat: Material): number {
+  const t = w.terrain;
+  let n = 0;
+  for (let y = Math.floor(cy - r); y <= cy + r; y++) {
+    for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+      if (x < 0 || x >= WORLD_W || y < 0 || y >= WORLD_H) continue;
+      if ((x - cx) ** 2 + (y - cy) ** 2 > r * r || t[y * WORLD_W + x] !== mat) continue;
+      t[y * WORLD_W + x] = AIR;
+      n++;
+    }
+  }
+  if (n > 0) markDirty(w, cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1);
+  return n;
 }
 
 /** Escreve um retangulo de material. */

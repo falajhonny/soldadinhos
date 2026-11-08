@@ -27,7 +27,7 @@ import { playIntro } from './ui/intro';
 import { Menu, enemySquad, injuredFor, toMatchConfig, unlockedRoles, type SquadChoice } from './ui/menu';
 import type { KidMood } from './ui/kidScene';
 import { applyLayout, currentLayout, setPreferred, type Layout } from './ui/layout';
-import { list } from './i18n';
+import { list, t } from './i18n';
 import { load, rankFor, save, xpEarned, type SaveData } from './save';
 import { addStickers, bossKey, packSize, rollPack } from './core/album';
 import { BOSSES, type BossId } from './data/bosses';
@@ -456,6 +456,14 @@ class App {
       const who = kind === 'hot' ? 'JUIZ' : 'SARGENTO VERDE';
       const brief = list(kind === 'hot' ? 'briefing2' : 'briefing').map((t): [string, string] => [who, t]);
       if (boss) brief.unshift([who, `ATO ${BOSSES[boss].ato}: ${BOSSES[boss].nome.toUpperCase()}! ${BOSSES[boss].dica}`]);
+      // modo e tela: o que muda nesta partida, antes do primeiro tiro
+      const mapDef = MAPS[cfg.map];
+      if (mapDef.gadgets?.length || mapDef.weather) brief.unshift([who, `${mapDef.nome.toUpperCase()}: ${mapDef.desc ?? ''}`]);
+      if (cfg.mode === 'resgate') {
+        brief.unshift([who, 'RESGATE! Um soldado está preso numa cela no meio do mapa: siga a setinha. Chegue nela primeiro para soltá-lo e ele entra no seu time!']);
+      } else if (cfg.mode !== 'mata') {
+        brief.unshift([who, `${t(`modos.${cfg.mode}`).toUpperCase()}: ${t(`modos.${cfg.mode}Desc`)}`]);
+      }
       this.menu.hide();
 
       const result = await this.playMatch(cfg, brief);
@@ -675,7 +683,7 @@ class App {
     for (const ch of date) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619) >>> 0;
     const rng = new Rng(seed);
     const map = rng.pick(SKIRMISH_MAPS);
-    const mode = rng.pick<GameMode>(['mata', 'mata', 'vip', 'rei', 'bandeira']);
+    const mode = rng.pick<GameMode>(['mata', 'mata', 'vip', 'rei', 'bandeira', 'missao', 'territorio', 'resgate', 'forte']);
     const weather = rng.pick<Weather>(['sol', 'chuva', 'vendaval', 'noite']);
     const mine = enemySquad(rng);
     const enemy = enemySquad(rng);
@@ -687,7 +695,7 @@ class App {
     const cfg = App.dailyConfig(date);
     const best = this.saveData.daily[date];
     const icons = (rs: readonly RoleId[]): string => rs.map((r) => `${ROLES[r].icon} ${ROLES[r].nome}`).join(' · ');
-    const modes: Record<GameMode, string> = { mata: 'Mata-mata', vip: 'VIP', rei: 'Rei da Lata', bandeira: 'Bandeira' };
+    const modeName = (m: GameMode): string => t(`modos.${m}`);
     const climas: Record<Weather, string> = { sol: '☀ Sol', chuva: '🌧 Chuva', vendaval: '🌪 Vendaval', noite: '🌙 Noite' };
     const dd = date.slice(8);
     const mm = date.slice(5, 7);
@@ -698,7 +706,7 @@ class App {
       : 'Primeira tentativa de hoje.';
     const go = await this.menu.choose(
       `DESAFIO ${dd}/${mm}`,
-      `<b>${MAPS[cfg.map].nome}</b> · ${modes[cfg.mode]} · ${climas[cfg.weather as Weather]} · CPU difícil<br><br>
+      `<b>${MAPS[cfg.map].nome}</b> · ${modeName(cfg.mode)} · ${climas[cfg.weather as Weather]} · CPU difícil<br><br>
        SEU ESQUADRÃO (sorteado): ${icons(cfg.squads[0])}<br>
        INIMIGO: ${icons(cfg.squads[1])}<br><br>${rec}<br>
        <small style="opacity:.75">Vença no menor número de rodadas. Amanhã tem outro.</small>`,
