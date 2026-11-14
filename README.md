@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 354 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 359 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -155,6 +155,25 @@ usados pela mochila (L).
 | ⛏ Pá | Cada caixa dá 3 cavadas. O soldado cava à frente e abre um buraco do tamanho da cratera da granada. Só cava no chão e não fura aço. |
 
 Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig` (`src/core/world.ts`).
+
+## Arte desenhada à mão (sprites)
+
+Soldados, braços com cada arma, tanque, caminhão lança-míssil, submarino, avião, paraquedas, caixas e
+projéteis vêm de folhas desenhadas à mão, guardadas em `art/sheets/`. O script `npm run sprites`
+transforma as folhas no atlas `public/sprites/atlas.png` e na tabela `src/render/spriteAtlas.ts`.
+Ele acha a grade de cada folha, apaga o fundo (magenta, lilás e cinza quadriculado), tira os rótulos,
+recorta, reduz e marca os pontos de encaixe (ombro do braço, capacete e base do soldado). Escala e
+nomes de cada folha ficam em `art/sheets.json`.
+
+- O palco é desenhado em 2x, então cada pixel do atlas é um pixel da tela.
+- O soldado parado ou andando usa o desenho inteiro. Na mira, usa o corpo sem o braço da frente e um
+  braço com a arma, que gira no ombro com o ângulo.
+- O atlas vem verde. O time cáqui e os veículos sem dono são pintados na hora, pela luz do plástico.
+- Fim de partida: quem venceu bate continência, quem perdeu levanta a bandeira branca.
+- Enquanto o atlas não carrega (e nos testes), vale o desenho antigo, feito por código.
+
+Para trocar um desenho, edite a folha em `art/sheets/`, rode `npm run sprites` e confira com
+`node scripts/sprites.mjs --debug <pasta>`, que grava uma prancha de cada folha com o recorte.
 
 ## Telas da casa
 

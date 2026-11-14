@@ -1,0 +1,502 @@
+/**
+ * Gera o atlas de sprites a partir das folhas em art/sheets.
+ *
+ *   node scripts/sprites.mjs            -> public/sprites/atlas.png + src/render/spriteAtlas.ts
+ *   node scripts/sprites.mjs --debug D  -> tambem grava em D uma prancha de conferencia por folha
+ *
+ * Usa o Chromium do Playwright so como "editor de imagem": acha a grade preta de
+ * cada folha, apaga o fundo (magenta, lilas e cinza quadriculado), tira os
+ * rotulos de texto, recorta, reduz cada desenho para o tamanho do jogo e monta
+ * tudo num atlas so. Os parametros de cada folha ficam em art/sheets.json.
+ */
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from '@playwright/test';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CFG = JSON.parse(readFileSync(join(ROOT, 'art/sheets.json'), 'utf8'));
+const di = process.argv.indexOf('--debug');
+const DEBUG = di > 0 ? resolve(process.argv[di + 1]) : null;
+
+/* ------------------------------------------------------------ no navegador */
+
+/** Tudo isto roda dentro da pagina (canvas). */
+async function inPage({ sheets, scale, debug }) {
+  const load = (src) =>
+    new Promise((ok, bad) => {
+      const im = new Image();
+      im.onload = () => ok(im);
+      im.onerror = bad;
+      im.src = src;
+    });
+
+  /** Fundo: magenta/lilas (vermelho e azul bem acima do verde) ou cinza claro. */
+  const purple = (r, g, b) => r > g + 25 && b > g + 25;
+  const grayBg = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) <= 30 && (r + g + b) / 3 >= 105;
+
+  function grid(d, W, H) {
+    const dark = (i) => d[i] + d[i + 1] + d[i + 2] < 210;
+    const runs = (arr, thr) => {
+      const out = [];
+      let s = -1;
+      for (let i = 0; i <= arr.length; i++) {
+        const on = i < arr.length && arr[i] > thr;
+        if (on && s < 0) s = i;
+        if (!on && s >= 0) {
+          // linha da grade e fina; faixa grossa escura e desenho
+          if (i - s <= 10) out.push([s, i - 1]);
+          s = -1;
+        }
+      }
+      return out;
+    };
+    const rowD = [];
+    for (let y = 0; y < H; y++) {
+      let n = 0;
+      for (let x = 0; x < W; x++) if (dark((y * W + x) * 4)) n++;
+      rowD.push(n / W);
+    }
+    const cuts = (lines, max) => {
+      const b = [];
+      let prev = 0;
+      for (const [a, z] of lines) {
+        if (a - prev > 40) b.push([prev, a - 1]);
+        prev = z + 1;
+      }
+      if (max - prev > 40) b.push([prev, max - 1]);
+      return b;
+    };
+    const cells = [];
+    for (const [y0, y1] of cuts(runs(rowD, 0.8), H)) {
+      const colD = [];
+      for (let x = 0; x < W; x++) {
+        let n = 0;
+        for (let y = y0; y <= y1; y++) if (dark((y * W + x) * 4)) n++;
+        colD.push(n / (y1 - y0 + 1));
+      }
+      const row = [];
+      for (const [x0, x1] of cuts(runs(colD, 0.9), W)) row.push({ x0: x0 + 3, y0: y0 + 3, x1: x1 - 3, y1: y1 - 3 });
+      cells.push(row);
+    }
+    return cells;
+  }
+
+  /** Recorta uma celula: tira o fundo e os rotulos; devolve RGBA aparado. */
+  function cut(d, W, c, label) {
+    const w = c.x1 - c.x0 + 1;
+    const h = c.y1 - c.y0 + 1;
+    const px = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const s = ((c.y0 + y) * W + c.x0 + x) * 4;
+        const o = (y * w + x) * 4;
+        px[o] = d[s];
+        px[o + 1] = d[s + 1];
+        px[o + 2] = d[s + 2];
+        px[o + 3] = 255;
+      }
+    }
+    const bg = new Uint8Array(w * h);
+    const gray = (i) => grayBg(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+    // so usa o cinza como fundo se a borda da celula tem cinza (senao o branco
+    // dos misseis e do kit medico some junto)
+    let nb = 0;
+    let ng = 0;
+    for (let x = 0; x < w; x++) for (const y of [0, h - 1]) {
+      nb++;
+      if (gray(y * w + x)) ng++;
+    }
+    for (let y = 0; y < h; y++) for (const x of [0, w - 1]) {
+      nb++;
+      if (gray(y * w + x)) ng++;
+    }
+    const useGray = ng / nb > 0.02;
+    const isBg = (i) => {
+      const o = i * 4;
+      return purple(px[o], px[o + 1], px[o + 2]) || (useGray && gray(i));
+    };
+    // inundacao a partir da borda
+    const st = [];
+    for (let x = 0; x < w; x++) st.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y++) st.push(y * w, y * w + w - 1);
+    while (st.length) {
+      const i = st.pop();
+      if (bg[i] || !isBg(i)) continue;
+      bg[i] = 1;
+      const x = i % w;
+      if (x > 0) st.push(i - 1);
+      if (x < w - 1) st.push(i + 1);
+      if (i >= w) st.push(i - w);
+      if (i < w * (h - 1)) st.push(i + w);
+    }
+    // magenta preso por dentro (entre braco e corpo, cordas...) tambem e fundo;
+    // a franja escura entre o magenta e o contorno vira contorno
+    for (let i = 0; i < w * h; i++) {
+      const o = i * 4;
+      if (bg[i] || !purple(px[o], px[o + 1], px[o + 2])) continue;
+      const lum = (px[o] + px[o + 1] + px[o + 2]) / 3;
+      if (lum < 95) {
+        const v = Math.round(Math.min(px[o], px[o + 2], 60) * 0.5);
+        px[o] = v;
+        px[o + 1] = v;
+        px[o + 2] = v;
+      } else bg[i] = 1;
+    }
+    // franja clara do fundo colada no desenho: mistura de magenta -> apaga
+    for (let i = 0; i < w * h; i++) {
+      if (bg[i]) continue;
+      const o = i * 4;
+      const [r, g, b] = [px[o], px[o + 1], px[o + 2]];
+      if (r > g + 12 && b > g + 12 && (r + b) / 2 > 110) bg[i] = 2;
+    }
+    if (useGray) {
+      // quadradinhos cinza-claros presos entre as linhas da grade ou entre as pernas
+      const lightGray = (i) => {
+        const o = i * 4;
+        const a = (px[o] + px[o + 1] + px[o + 2]) / 3;
+        return !bg[i] && gray(i) && a >= 165 && a <= 225;
+      };
+      const seen = new Uint8Array(w * h);
+      for (let i0 = 0; i0 < w * h; i0++) {
+        if (seen[i0] || !lightGray(i0)) continue;
+        const reg = [];
+        const s3 = [i0];
+        seen[i0] = 1;
+        while (s3.length) {
+          const i = s3.pop();
+          reg.push(i);
+          const x = i % w;
+          for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+            if (j < 0 || j >= w * h || seen[j] || !lightGray(j)) continue;
+            seen[j] = 1;
+            s3.push(j);
+          }
+        }
+        if (reg.length >= 60) for (const i of reg) bg[i] = 1;
+      }
+      // sobras das linhas escuras da grade: cinza neutro com fundo dos dois lados
+      for (let pass = 0; pass < 2; pass++) {
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const i = y * w + x;
+            if (bg[i]) continue;
+            const o = i * 4;
+            const mx = Math.max(px[o], px[o + 1], px[o + 2]);
+            const mn = Math.min(px[o], px[o + 1], px[o + 2]);
+            if (mx - mn > 16 || (px[o] + px[o + 1] + px[o + 2]) / 3 > 120) continue;
+            const side = (dx, dy) => {
+              for (let k = 1; k <= 3; k++) {
+                const xx = x + dx * k;
+                const yy = y + dy * k;
+                if (xx < 0 || yy < 0 || xx >= w || yy >= h) return true;
+                if (bg[yy * w + xx]) return true;
+              }
+              return false;
+            };
+            if ((side(-1, 0) && side(1, 0)) || (side(0, -1) && side(0, 1))) bg[i] = 1;
+          }
+        }
+      }
+    }
+    // componentes: tira os rotulos e os farelos
+    const comp = new Int32Array(w * h).fill(-1);
+    const keep = new Uint8Array(w * h);
+    let n = 0;
+    for (let i0 = 0; i0 < w * h; i0++) {
+      if (bg[i0] || comp[i0] >= 0) continue;
+      const list = [];
+      const s2 = [i0];
+      comp[i0] = n;
+      let bx0 = w;
+      let by0 = h;
+      let bx1 = 0;
+      let by1 = 0;
+      while (s2.length) {
+        const i = s2.pop();
+        list.push(i);
+        const x = i % w;
+        const y = (i / w) | 0;
+        if (x < bx0) bx0 = x;
+        if (x > bx1) bx1 = x;
+        if (y < by0) by0 = y;
+        if (y > by1) by1 = y;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx;
+            const yy = y + dy;
+            if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+            const j = yy * w + xx;
+            if (!bg[j] && comp[j] < 0) {
+              comp[j] = n;
+              s2.push(j);
+            }
+          }
+        }
+      }
+      n++;
+      let drop = list.length < 8;
+      if (label && label.side === 'top' && by1 < label.h && by1 - by0 < 45) drop = true;
+      if (label && label.side === 'bottom' && by0 > h - label.h && by1 - by0 < 45) drop = true;
+      if (!drop) for (const i of list) keep[i] = 1;
+    }
+    let x0 = w;
+    let y0 = h;
+    let x1 = -1;
+    let y1 = -1;
+    for (let i = 0; i < w * h; i++) {
+      if (!keep[i]) continue;
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+    if (x1 < 0) return null;
+    const tw = x1 - x0 + 1;
+    const th = y1 - y0 + 1;
+    const out = new Uint8ClampedArray(tw * th * 4);
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        const i = (y + y0) * w + x + x0;
+        const o = (y * tw + x) * 4;
+        if (!keep[i]) continue;
+        out[o] = px[i * 4];
+        out[o + 1] = px[i * 4 + 1];
+        out[o + 2] = px[i * 4 + 2];
+        out[o + 3] = 255;
+      }
+    }
+    return { w: tw, h: th, px: out, ox: x0, oy: y0 };
+  }
+
+  /** Reduz por media de area (so dos pixels cheios) e corta o alfa no meio. */
+  function shrink(s, k) {
+    const tw = Math.max(1, Math.round(s.w * k));
+    const th = Math.max(1, Math.round(s.h * k));
+    const out = new Uint8ClampedArray(tw * th * 4);
+    const fx = s.w / tw;
+    const fy = s.h / th;
+    for (let y = 0; y < th; y++) {
+      for (let x = 0; x < tw; x++) {
+        let r = 0;
+        let g = 0;
+        let b = 0;
+        let a = 0;
+        let tot = 0;
+        const sx0 = x * fx;
+        const sy0 = y * fy;
+        for (let yy = Math.floor(sy0); yy < Math.ceil(sy0 + fy); yy++) {
+          const wy = Math.min(yy + 1, sy0 + fy) - Math.max(yy, sy0);
+          for (let xx = Math.floor(sx0); xx < Math.ceil(sx0 + fx); xx++) {
+            const wx = Math.min(xx + 1, sx0 + fx) - Math.max(xx, sx0);
+            const wgt = wx * wy;
+            if (wgt <= 0 || xx >= s.w || yy >= s.h) continue;
+            const o = (yy * s.w + xx) * 4;
+            tot += wgt;
+            if (s.px[o + 3]) {
+              r += s.px[o] * wgt;
+              g += s.px[o + 1] * wgt;
+              b += s.px[o + 2] * wgt;
+              a += wgt;
+            }
+          }
+        }
+        const o = (y * tw + x) * 4;
+        if (a / tot >= 0.45) {
+          out[o] = r / a;
+          out[o + 1] = g / a;
+          out[o + 2] = b / a;
+          out[o + 3] = 255;
+        }
+      }
+    }
+    return { w: tw, h: th, px: out };
+  }
+
+  /** Plastico verde (ou oliva): o verde manda. */
+  const green = (p, o) => p[o + 3] && p[o + 1] > p[o] + 30 && p[o + 1] > p[o + 2] + 25;
+
+  /**
+   * Pontos de encaixe: no braco, o ombro (a ponta verde mais a esquerda); no
+   * soldado, o meio do capacete e o meio da base.
+   */
+  function measure(name, s) {
+    const at = (x, y) => (y * s.w + x) * 4;
+    if (name.startsWith('arm-')) {
+      let minX = s.w;
+      let maxX = 0;
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (green(s.px, at(x, y))) {
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+      }
+      const lim = minX + Math.max(2, (maxX - minX) * 0.12);
+      let sx = 0;
+      let sy = 0;
+      let n = 0;
+      for (let y = 0; y < s.h; y++) for (let x = minX; x <= lim; x++) if (green(s.px, at(x, y))) {
+        sx += x;
+        sy += y;
+        n++;
+      }
+      return { pivot: [Math.round(sx / n), Math.round(sy / n)] };
+    }
+    // capacete: as primeiras linhas com verde; base: as ultimas
+    let top = -1;
+    let hx = 0;
+    for (let y = 0; y < s.h && top < 0; y++) {
+      let a = s.w;
+      let b = -1;
+      for (let x = 0; x < s.w; x++) if (green(s.px, at(x, y))) {
+        a = Math.min(a, x);
+        b = Math.max(b, x);
+      }
+      if (b >= 0) {
+        top = y;
+        // desce 3 linhas para pegar a largura do capacete
+        let a2 = s.w;
+        let b2 = -1;
+        for (let x = 0; x < s.w; x++) if (green(s.px, at(x, Math.min(s.h - 1, y + 3)))) {
+          a2 = Math.min(a2, x);
+          b2 = Math.max(b2, x);
+        }
+        hx = Math.round((a2 + b2) / 2);
+      }
+    }
+    let fa = s.w;
+    let fb = -1;
+    for (let y = s.h - 3; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.px[at(x, y) + 3]) {
+      fa = Math.min(fa, x);
+      fb = Math.max(fb, x);
+    }
+    return { head: [hx, Math.max(0, top)], foot: Math.round((fa + fb) / 2) };
+  }
+
+  const toCanvas = (s) => {
+    const c = document.createElement('canvas');
+    c.width = s.w;
+    c.height = s.h;
+    c.getContext('2d').putImageData(new ImageData(s.px, s.w, s.h), 0, 0);
+    return c;
+  };
+
+  const sprites = [];
+  const debugOut = {};
+  for (const sh of sheets) {
+    const im = await load(sh.src);
+    const c = document.createElement('canvas');
+    c.width = im.width;
+    c.height = im.height;
+    const g = c.getContext('2d');
+    g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, im.width, im.height).data;
+    const cells = grid(d, im.width, im.height);
+    const got = [];
+    sh.names.forEach((row, ri) => {
+      row.forEach((name, ci) => {
+        if (!name) return;
+        const cell = cells[ri] && cells[ri][ci];
+        if (!cell) throw new Error(`${sh.file}: sem celula ${ri},${ci} (${cells.map((r) => r.length).join(',')})`);
+        const s = cut(d, im.width, cell, sh.label);
+        if (!s) throw new Error(`${sh.file}: celula vazia ${name} ${JSON.stringify(cell)} grade ${JSON.stringify(cells.map((r) => r.map((q) => [q.x0, q.y0, q.x1, q.y1])))}`);
+        got.push({ name, s });
+      });
+    });
+    for (const { name, s } of got) {
+      const k = scale[name] ?? scale[sh.group] ?? 0.25;
+      const r = shrink(s, k);
+      sprites.push({ name, w: r.w, h: r.h, px: r.px, meta: measure(name, r) });
+    }
+    if (debug) {
+      // prancha: cada recorte em tamanho real + reduzido, em xadrez
+      const cw = 260;
+      const chh = 230;
+      const cols = 5;
+      const rows = Math.ceil(got.length / cols);
+      const dc = document.createElement('canvas');
+      dc.width = cols * cw;
+      dc.height = rows * chh;
+      const dg = dc.getContext('2d');
+      for (let y = 0; y < dc.height; y += 8) for (let x = 0; x < dc.width; x += 8) {
+        dg.fillStyle = (x + y) % 16 ? '#9ab' : '#cde';
+        dg.fillRect(x, y, 8, 8);
+      }
+      got.forEach(({ name, s }, i) => {
+        const X = (i % cols) * cw;
+        const Y = Math.floor(i / cols) * chh;
+        const k = Math.min(1, (cw - 70) / s.w, (chh - 20) / s.h);
+        dg.imageSmoothingEnabled = true;
+        dg.drawImage(toCanvas(s), X + 2, Y + 16, s.w * k, s.h * k);
+        const sp = sprites.find((q) => q.name === name);
+        dg.imageSmoothingEnabled = false;
+        dg.drawImage(toCanvas(sp), X + cw - 66, Y + 16, sp.w * 2, sp.h * 2);
+        dg.fillStyle = '#000';
+        dg.font = '12px sans-serif';
+        dg.fillText(`${name} ${sp.w}x${sp.h}`, X + 2, Y + 12);
+        dg.strokeStyle = '#000';
+        dg.strokeRect(X + 0.5, Y + 0.5, cw - 1, chh - 1);
+      });
+      debugOut[sh.file] = dc.toDataURL('image/png');
+    }
+  }
+
+  // empacota em prateleiras
+  sprites.sort((a, b) => b.h - a.h);
+  const AW = 1024;
+  let x = 0;
+  let y = 0;
+  let rowH = 0;
+  const frames = {};
+  for (const s of sprites) {
+    if (x + s.w + 1 > AW) {
+      x = 0;
+      y += rowH + 1;
+      rowH = 0;
+    }
+    frames[s.name] = { x, y, w: s.w, h: s.h, meta: s.meta };
+    s.at = [x, y];
+    x += s.w + 1;
+    rowH = Math.max(rowH, s.h);
+  }
+  const ac = document.createElement('canvas');
+  ac.width = AW;
+  ac.height = y + rowH;
+  const ag = ac.getContext('2d');
+  for (const s of sprites) ag.putImageData(new ImageData(s.px, s.w, s.h), s.at[0], s.at[1]);
+  return { png: ac.toDataURL('image/png'), frames, debugOut };
+}
+
+/* ---------------------------------------------------------------- no node */
+
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const sheets = CFG.sheets.map((s) => ({
+  ...s,
+  src: 'data:image/jpeg;base64,' + readFileSync(join(ROOT, 'art/sheets', s.file)).toString('base64'),
+}));
+const res = await page.evaluate(inPage, { sheets, scale: CFG.scale, debug: !!DEBUG });
+await browser.close();
+
+const b64 = (u) => Buffer.from(u.split(',')[1], 'base64');
+mkdirSync(join(ROOT, 'public/sprites'), { recursive: true });
+writeFileSync(join(ROOT, 'public/sprites/atlas.png'), b64(res.png));
+const names = Object.keys(res.frames).sort();
+const body = names.map((n) => {
+  const f = res.frames[n];
+  const m = f.meta.pivot ? [...f.meta.pivot] : [f.meta.foot, f.meta.head[0], f.meta.head[1]];
+  return `  '${n}': [${f.x}, ${f.y}, ${f.w}, ${f.h}, ${m.join(', ')}],`;
+});
+writeFileSync(
+  join(ROOT, 'src/render/spriteAtlas.ts'),
+  `// Gerado por scripts/sprites.mjs a partir de art/sheets. Nao editar a mao.\n` +
+    `/**\n * Quadros do atlas em public/sprites/atlas.png (1 pixel do atlas = meio pixel do jogo):\n` +
+    ` * [x, y, largura, altura, ...encaixe]. Bracos: [ombroX, ombroY]. Os outros: [meio da base,\n` +
+    ` * meio do capacete, topo do capacete].\n */\n` +
+    `export const FRAMES: Readonly<Record<string, readonly number[]>> = {\n${body.join('\n')}\n};\n`,
+);
+if (DEBUG) {
+  mkdirSync(DEBUG, { recursive: true });
+  for (const [f, u] of Object.entries(res.debugOut)) writeFileSync(join(DEBUG, f.replace('.jpg', '.png')), b64(u));
+}
+console.log(`atlas: ${names.length} sprites`);

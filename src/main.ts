@@ -33,6 +33,7 @@ import { addStickers, bossKey, packSize, rollPack } from './core/album';
 import { BOSSES, type BossId } from './data/bosses';
 import { nameOf } from './ui/album';
 import { loadToySoldiers } from './ui/toySoldier';
+import { loadSprites } from './render/sprites';
 
 declare global {
   interface Window {
@@ -364,6 +365,8 @@ class App {
 
   /** Ciclo principal das telas. */
   async run(): Promise<void> {
+    // desenhos dos soldadinhos, veiculos e caixas (enquanto carrega, vale o desenho antigo)
+    void loadSprites(`${import.meta.env.BASE_URL}sprites/atlas.png`);
     if (!this.introShown) {
       this.introShown = true;
       await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });

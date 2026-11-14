@@ -20,6 +20,8 @@ import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
+import { SCALE } from '../sprites';
+import { drawCanopy, drawCrateSprite, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubSprite, drawTankSprite, drawVehicleUnit } from '../spriteDraw';
 import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
@@ -64,15 +66,15 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   let ponds = w.ponds;
   const cv = document.createElement('canvas');
   cv.id = 'cv';
-  cv.width = VW;
-  cv.height = VH;
+  cv.width = VW * SCALE;
+  cv.height = VH * SCALE;
   stage.insertBefore(cv, stage.firstChild);
   stage.style.aspectRatio = VW + '/' + VH;
   const outCtx = cv.getContext('2d');
   outCtx.imageSmoothingEnabled = false;
   const scene = document.createElement('canvas');
-  scene.width = VW;
-  scene.height = VH;
+  scene.width = VW * SCALE;
+  scene.height = VH * SCALE;
   const ctx = scene.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   const $ = (id) => {
@@ -183,8 +185,13 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   function pline(x, y, dx, dy, a, b, col, th) { gline(ctx, x, y, dx, dy, a, b, col, th); }
 
   function composeUnit(u) {
+    const g = u.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, g.canvas.width, g.canvas.height); g.imageSmoothingEnabled = false;
+    // origem na base do soldado: meio do quadro 40x32, linha 27
+    g.setTransform(SCALE, 0, 0, SCALE, 20 * SCALE, 27 * SCALE);
     if (ROLES[u.role].vehicle) { composeVehicle(u); return; }
-    const g = u.g; g.clearRect(0, 0, 30, 30); const P = PAL[u.team];
+    const look = { active: activeUnit() === u && (game.phase === 'aim' || game.phase === 'intro' || game.phase === 'fire'), fired: game.fired, charging: game.charging, power: game.power, frameN, outcome: outcomeOf(u) };
+    if (drawSoldier(g, u, look)) return;
+    g.translate(-14, -26); const P = PAL[u.team];
     const active = activeUnit() === u && !game.fired && (game.phase === 'aim' || game.phase === 'intro');
     const b = (!u.moving && u.alive && Math.floor((frameN + u.id * 23) / 34) % 2) ? 1 : 0;
     const air = !u.grounded && u.alive; const ox = 9;
@@ -255,7 +262,9 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
 
   function gell(g, cx, cy, rx, ry, col) { g.fillStyle = col; for (let dy = -ry; dy <= ry; dy++) { const wd = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry)))); g.fillRect(Math.round(cx - wd), Math.round(cy + dy), 2 * wd + 1, 1); } }
   function composeVehicle(u) {
-    const g = u.g; g.clearRect(0, 0, 30, 30); const P = PAL[u.team]; const loaded = !(activeUnit() === u && game.fired);
+    const g = u.g; const P = PAL[u.team]; const loaded = !(activeUnit() === u && game.fired);
+    if (drawVehicleUnit(g, u, loaded, frameN)) return;
+    g.translate(-14, -26);
     const a = u.aim * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a);
     if (u.role === 'launcher') {
       const px = 12, py = 14; gline(g, px, py, dx, dy, -3, 10 - u.recoil, P.K, 3); gline(g, px, py, dx, dy, -2, 9 - u.recoil, P.D, 1); gline(g, px + dy, py - dx, dx, dy, -1, 8 - u.recoil, P.L, 1);
@@ -287,6 +296,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   let frameN = 0;
   const isCPU = (t) => isCpu(w, t);
   function activeUnit() { return units[game.active[game.cur]]; }
+  function outcomeOf(u) { if (game.phase !== 'over' || !game.result || game.result === 'draw' || w.boss) return 0; return (game.result === 'win') === (u.team === 0) ? 1 : -1; }
   function isMarked(e, team) { const cu = w.units[e.id]; return cu ? coreIsMarked(w, cu, team) : false; }
   function aimDir(facing, aim) { const a = aim * Math.PI / 180; return { dx: Math.cos(a) * facing, dy: -Math.sin(a) }; }
   function muzzle(u, facing, aim, len) { return coreMuzzle(u, facing, aim, len); }
@@ -308,8 +318,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     units = w.units.map((u) => {
       let o = UW.get(u.id);
       if (!o) {
-        const c = document.createElement('canvas'); c.width = 30; c.height = 30;
-        const wc = document.createElement('canvas'); wc.width = 30; wc.height = 30;
+        const c = document.createElement('canvas'); c.width = 40 * SCALE; c.height = 32 * SCALE;
+        const wc = document.createElement('canvas'); wc.width = 40 * SCALE; wc.height = 32 * SCALE;
         o = { c, g: c.getContext('2d'), w: wc, wg: wc.getContext('2d') };
         UW.set(u.id, o);
       }
@@ -335,6 +345,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       paraMode: false, paraX: 0, shaken: w.shakenAim, trails: w.trails, tool: null, toolAng: 0,
       mode: w.matchKind === 'hot' ? 'hot' : 'cpu',
       setup: S ? Object.assign({}, S, { held: S.held >= 0 ? units[S.held] || null : null }) : null,
+      result: w.result,
     };
   }
 
@@ -420,7 +431,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (!handFx) return; const F = handFx;
     if (F.type === 'hose') { const px = Math.round(F.wx - cx), py = Math.round(F.wy - cy) - (F.t > 220 ? (F.t - 220) * 3 : 0) + (F.t < 30 ? (30 - F.t) * -3 : 0); drawHandAt(px, py, 0, null, true); }
     else if (F.type === 'win') {
-      if (F.t >= 40) { const u = F.u; u.cheer = 10; composeUnit(u); ctx.save(); ctx.translate(Math.round(F.hx - cx), Math.round(F.hy - cy)); ctx.rotate(Math.sin(frameN * 0.2) * 0.15); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -14, -8); ctx.restore(); }
+      if (F.t >= 40) { const u = F.u; u.cheer = 10; composeUnit(u); ctx.save(); ctx.translate(Math.round(F.hx - cx), Math.round(F.hy - cy)); ctx.rotate(Math.sin(frameN * 0.2) * 0.15); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -20, -9, 40, 32); ctx.restore(); }
       drawHandAt(Math.round(F.hx - cx), Math.round(F.hy - cy), F.open, F.hx);
     }
   }
@@ -502,6 +513,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   }
   const mini = document.createElement('canvas'); mini.width = 64; mini.height = 28; const mctx = mini.getContext('2d');
   function render() {
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     const sx = (Math.random() - .5) * cam.shake * 2, sy = (Math.random() - .5) * cam.shake * 2;
     const cx = Math.round(cam.x + sx), cy = Math.round(cam.y + sy);
     ctx.fillStyle = game.weatherNow === 'noite' ? skyN : game.weatherNow === 'chuva' ? skyR : sky; ctx.fillRect(0, 0, VW, VH);
@@ -549,7 +561,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawGadgetsTop(ctx, w, cx, cy, frameN);
     for (const b of balls) drawBall(b, cx, cy);
     drawFireStuff(cx, cy); drawTools(cx, cy);
-    if (game.setup && game.setup.held) { const u = game.setup.held; composeUnit(u); const X = Math.round(u.x - cx), Y = Math.round(u.y - 16 - cy); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(frameN * 0.15) * 0.12); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -14, -8); ctx.restore(); }
+    if (game.setup && game.setup.held) { const u = game.setup.held; composeUnit(u); const X = Math.round(u.x - cx), Y = Math.round(u.y - 16 - cy); ctx.save(); ctx.translate(X, Y); ctx.rotate(Math.sin(frameN * 0.15) * 0.12); ctx.scale(u.facing, 1); ctx.drawImage(u.c, -20, -9, 40, 32); ctx.restore(); }
     if (boss && boss.id === 'irmao') drawBigHand(cx, cy);
     drawHand(cx, cy);
     drawHandFx(cx, cy);
@@ -557,8 +569,9 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawPreview(cx, cy);
     for (const p of projs) {
       if (p.delay > 0) continue; const X = Math.round(p.x - cx), Y = Math.round(p.y - cy);
+      if (p.type !== 'grenade' && drawProjSprite(ctx, p.type, X, Y, p.vx, p.vy, frameN)) continue;
       if (p.type === 'grenade') {
-        ctx.fillStyle = '#10281a'; ctx.fillRect(X - 1, Y - 1, 3, 4); ctx.fillStyle = '#3f8f37'; ctx.fillRect(X, Y, 1, 2); ctx.fillStyle = '#b2ec98'; ctx.fillRect(X, Y, 1, 1); ctx.fillStyle = '#aaa'; ctx.fillRect(X, Y - 2, 1, 1);
+        if (!drawProjSprite(ctx, 'grenade', X, Y, p.vx, p.vy, frameN)) { ctx.fillStyle = '#10281a'; ctx.fillRect(X - 1, Y - 1, 3, 4); ctx.fillStyle = '#3f8f37'; ctx.fillRect(X, Y, 1, 2); ctx.fillStyle = '#b2ec98'; ctx.fillRect(X, Y, 1, 1); ctx.fillStyle = '#aaa'; ctx.fillRect(X, Y - 2, 1, 1); }
         if (p.fuse % 20 < 10) { ctx.fillStyle = '#ff4020'; ctx.fillRect(X, Y - 3, 1, 1); } drawNum(Math.ceil(p.fuse / 60), X, Y - 10, '#ffffff');
       }
       else if (p.type === 'medkit') { ctx.fillStyle = '#202020'; ctx.fillRect(X - 2, Y - 2, 5, 5); ctx.fillStyle = '#fff'; ctx.fillRect(X - 1, Y - 1, 3, 3); ctx.fillStyle = '#e02828'; ctx.fillRect(X, Y - 1, 1, 3); ctx.fillRect(X - 1, Y, 3, 1); }
@@ -731,6 +744,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   }
   function drawPlane(p, cx, cy) {
     const X = Math.round(p.x - cx), Y = Math.round(16 - cy * 0.6); const d = p.dir;
+    if (drawPlaneSprite(ctx, X, Y, d, frameN)) return;
     ctx.save(); ctx.translate(X, Y); ctx.scale(d, 1);
     ctx.fillStyle = '#2e3626'; ctx.fillRect(-13, -3, 26, 7); ctx.fillStyle = '#7a8a5a'; ctx.fillRect(-12, -2, 24, 5); ctx.fillStyle = '#9aab74'; ctx.fillRect(-12, -2, 24, 1);
     ctx.fillStyle = '#2e3626'; ctx.fillRect(-4, 0, 11, 2); ctx.fillStyle = '#6a7a4a'; ctx.fillRect(-3, 0, 9, 1);
@@ -825,10 +839,11 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       if (frameN % 50 < 25) drawNum('?', X, Y - 20, '#ffe040');
       return;
     }
-    if (c.para) {
+    if (c.para && !drawCanopy(ctx, X, Y - 6, -1, true)) {
       ctx.strokeStyle = '#e8e8e8'; ctx.beginPath(); ctx.moveTo(X - 3 + .5, Y - 6); ctx.lineTo(X - 6 + .5, Y - 14); ctx.moveTo(X + 3 + .5, Y - 6); ctx.lineTo(X + 6 + .5, Y - 14); ctx.stroke();
       for (let i = -7; i <= 7; i++) { const h = Math.round(Math.sqrt(49 - i * i) * 0.6); ctx.fillStyle = (Math.floor((i + 7) / 3) % 2) ? '#f0f0f0' : '#d04040'; ctx.fillRect(X + i, Y - 15 - h, 1, h + 1); }
     }
+    if (drawCrateSprite(ctx, c.type, X, Y)) return;
     if (c.type === 'radio') {
       // radio de campanha com antena e bandeirinha do time
       const P = PAL[c.team || 0];
@@ -930,6 +945,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       return;
     }
     if (under) return;
+    if (!drawSubSprite(ctx, X, Y, t.facing, t.owner, t.hp < t.max * 0.5, frameN)) {
     const P = PAL[t.owner >= 0 ? t.owner : 2];
     ctx.save(); ctx.translate(X, Y); ctx.scale(t.facing, 1);
     ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(-13, 1, 27, 1);
@@ -947,6 +963,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     // helice
     ctx.fillStyle = frameN % 6 < 3 ? '#c8c8c8' : '#888'; ctx.fillRect(-15, -6, 1, 4); ctx.fillStyle = '#2a3440'; ctx.fillRect(-14, -5, 1, 2);
     ctx.restore();
+    }
     // municao
     for (let i = 0; i < 3; i++) { ctx.fillStyle = i < t.ammo ? '#ff6040' : 'rgba(0,0,0,.35)'; ctx.fillRect(X - 4 + i * 3, Y - 24, 2, 2); }
     if (t.hp < t.max) { ctx.fillStyle = '#000'; ctx.fillRect(X - 7, Y - 21, 15, 2); ctx.fillStyle = '#60e060'; ctx.fillRect(X - 7, Y - 21, Math.max(1, Math.round(15 * t.hp / t.max)), 2); }
@@ -959,6 +976,9 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     const C = (c) => (broken ? shadeHex(c, 0.6) : t.state === 'buried' ? shadeHex(c, 0.75) : c);
     if (t.state !== 'buried') { ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(X - 13, Y + 1, 27, 1); }
     else { ctx.fillStyle = game.theme === 'sand' ? '#7a6440' : '#3a2614'; ctx.fillRect(X - 13, Y - 15, 27, 17); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(X - 13, Y - 15, 27, 3); }
+    if (t.state !== 'buried' && drawTankSprite(ctx, Object.assign({}, t, { driverTeam: t.driver ? t.driver.team : -1 }), X, Y, frameN)) {
+      if (!t.alive) { if (frameN % 8 === 0 && !drawnTick) part(t.x, t.y - 10, game.windVis * 0.15, -0.4, [60, 60, 60], 60, -0.004, 3, 3); return; }
+    } else {
     ctx.save(); ctx.translate(X, Y + 1); ctx.scale(t.facing, 1);
     if (!t.alive) { ctx.fillStyle = '#1e1e1e'; ctx.fillRect(-13, -6, 26, 6); ctx.fillStyle = '#3a3a3a'; ctx.fillRect(-9, -10, 16, 4); ctx.fillRect(-4, -13, 8, 3); gline(ctx, 4, -12, 0.9, 0.4, 0, 10, '#222', 2); ctx.restore(); if (frameN % 8 === 0 && !drawnTick) part(t.x, t.y - 10, game.windVis * 0.15, -0.4, [60, 60, 60], 60, -0.004, 3, 3); return; }
     const tr = Math.floor(t.tread * 2);
@@ -983,6 +1003,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     else { ctx.fillStyle = C(P.D); ctx.fillRect(0, -19, 5, 1); ctx.fillStyle = C(P.K); ctx.fillRect(0, -20, 5, 1); }
     if (broken) { ctx.fillStyle = '#1a1a1a'; ctx.fillRect(-2, -11, 3, 2); ctx.fillRect(7, -15, 2, 2); }
     ctx.restore();
+    }
     if (t.state === 'buried') { const sy = surfaceAt(t.x) - cy; if (frameN % 50 < 30) { ctx.fillStyle = '#8a5a30'; ctx.fillRect(X - 1, sy - 12, 2, 8); ctx.fillStyle = '#b0b8c0'; ctx.fillRect(X - 3, sy - 6, 6, 4); } drawNum('?', X + 6, sy - 16, '#ffe040'); return; }
     ctx.fillStyle = '#000'; ctx.fillRect(X - 9, Y - 26, 19, 3); ctx.fillStyle = t.hp > 60 ? '#c0c8d0' : '#f05040'; ctx.fillRect(X - 8, Y - 25, Math.max(1, Math.round(17 * t.hp / t.max)), 1);
     if (broken) { for (let i = 0; i < 2; i++) { ctx.fillStyle = i < t.fix ? '#60ff80' : '#505050'; ctx.fillRect(X - 4 + i * 5, Y - 31, 4, 3); } if (frameN % 60 < 35) { ctx.fillStyle = '#d0d0d0'; ctx.fillRect(X + 7, Y - 33, 5, 2); ctx.fillRect(X + 8, Y - 35, 1, 6); } }
@@ -1022,20 +1043,20 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (u.drowned || u.inTank || u.hidden || u.placed === false) return;
     const hop = u.moving ? Math.round(Math.abs(Math.sin(u.hop)) * 2) : 0;
     const X = Math.round(u.x - cx), Y = Math.round(u.y - cy) - hop; if (X < -30 || X > VW + 30) return;
-    if (u.para && u.alive) {
+    if (u.para && u.alive && !drawCanopy(ctx, X, Y - 16, u.team)) {
       ctx.strokeStyle = '#e8e8e8'; ctx.beginPath(); ctx.moveTo(X - 3 + .5, Y - 14); ctx.lineTo(X - 8 + .5, Y - 26); ctx.moveTo(X + 3 + .5, Y - 14); ctx.lineTo(X + 8 + .5, Y - 26); ctx.stroke();
       const P = PAL[u.team]; for (let i = -10; i <= 10; i++) { const h = Math.round(Math.sqrt(100 - i * i) * 0.55); ctx.fillStyle = (Math.floor((i + 10) / 4) % 2) ? P.L : P.M; ctx.fillRect(X + i, Y - 27 - h, 1, h + 1); } ctx.fillStyle = PAL[u.team].K; ctx.fillRect(X - 10, Y - 27, 21, 1);
     }
     composeUnit(u);
-    let img = u.c; if (u.burn > 0 && u.alive && frameN % 10 < 5) { u.wg.clearRect(0, 0, 30, 30); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-atop'; u.wg.fillStyle = 'rgba(255,120,30,.45)'; u.wg.fillRect(0, 0, 30, 30); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
-    if (u.flash > 0 && frameN % 6 < 3) { u.wg.clearRect(0, 0, 30, 30); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-in'; u.wg.fillStyle = '#fff'; u.wg.fillRect(0, 0, 30, 30); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
+    let img = u.c; if (u.burn > 0 && u.alive && frameN % 10 < 5) { u.wg.clearRect(0, 0, 80, 64); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-atop'; u.wg.fillStyle = 'rgba(255,120,30,.45)'; u.wg.fillRect(0, 0, 80, 64); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
+    if (u.flash > 0 && frameN % 6 < 3) { u.wg.clearRect(0, 0, 80, 64); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-in'; u.wg.fillStyle = '#fff'; u.wg.fillRect(0, 0, 80, 64); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
     if (!u.alive && u.melted && !ROLES[u.role].vehicle) { const P = PAL[u.team]; ell(X, Y, 7, 2, P.K); ell(X, Y, 6, 1, P.M); ctx.fillStyle = P.L; ctx.fillRect(X - 4, Y - 1, 3, 1); ell(X + 3, Y - 2, 3, 2, P.D); ctx.fillStyle = P.K; ctx.fillRect(X + 1, Y - 3, 4, 1); return; }
     let rot = u.tilt + (u.rotS || 0); let teeter = false;
     if (u.alive && u.grounded && !u.moving && !ROLES[u.role].vehicle && !u.para) { const l = solid(u.x - 2, u.y + 1), r = solid(u.x + 2, u.y + 1); if (l !== r && !solid(u.x + (l ? 3 : -3), u.y + 3)) { teeter = true; rot += Math.sin(frameN * 0.25) * 0.14 * (l ? 1 : -1); } }
     if (!u.alive && !ROLES[u.role].vehicle) { const k = Math.min(1, u.deadT / 22); rot = -(Math.PI / 2) * (k * k * (3 - 2 * k)); }
     if (!u.alive && ROLES[u.role].vehicle) { ctx.globalAlpha = 0.6; ctx.filter = 'grayscale(1) brightness(.5)'; }
     ctx.save(); ctx.translate(X, Y + 1); ctx.scale(u.facing, 1); if (rot) ctx.rotate(rot);
-    if (!u.alive) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.85); ctx.drawImage(img, -14, -25); ctx.restore(); ctx.globalAlpha = 1; ctx.filter = 'none';
+    if (!u.alive) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.85); ctx.drawImage(img, -20, -26, 40, 32); ctx.restore(); ctx.globalAlpha = 1; ctx.filter = 'none';
     if (!u.alive) return;
     if (u.vest && !ROLES[u.role].vehicle) { const ty = Y + 1; ctx.fillStyle = '#7a2e00'; ctx.fillRect(X - 3, ty - 12, 7, 7); ctx.fillStyle = '#ff7a1a'; ctx.fillRect(X - 2, ty - 11, 5, 5); ctx.fillStyle = '#ffb060'; ctx.fillRect(X - 2, ty - 11, 5, 1); ctx.fillStyle = '#f4f4f4'; ctx.fillRect(X - 2, ty - 8, 5, 1); }
     if (u.vip) { ctx.fillStyle = '#ffd040'; const cyy = (ROLES[u.role].vehicle ? Y - HH(u) - 6 : Y - 23) - 5; ctx.fillRect(X - 3, cyy, 7, 2); ctx.fillRect(X - 3, cyy - 2, 1, 2); ctx.fillRect(X, cyy - 3, 1, 3); ctx.fillRect(X + 3, cyy - 2, 1, 2); }
@@ -1101,7 +1122,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   }
   function blit() {
     const z = cam.zoom;
-    if (z > 1.003) { const sw = VW / z, sh = VH / z; const sx = clamp(cam.zx - sw / 2, 0, VW - sw), sy = clamp(cam.zy - sh / 2, 0, VH - sh); outCtx.drawImage(scene, sx, sy, sw, sh, 0, 0, VW, VH); }
+    if (z > 1.003) { const sw = VW / z, sh = VH / z; const sx = clamp(cam.zx - sw / 2, 0, VW - sw), sy = clamp(cam.zy - sh / 2, 0, VH - sh); outCtx.drawImage(scene, sx * SCALE, sy * SCALE, sw * SCALE, sh * SCALE, 0, 0, VW * SCALE, VH * SCALE); }
     else outCtx.drawImage(scene, 0, 0);
   }
 

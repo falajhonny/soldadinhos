@@ -1,0 +1,272 @@
+{
+  "scale": {
+    "soldier": 0.23,
+    "arm": 0.155,
+    "tank": 0.2,
+    "truck": 0.2,
+    "sub": 0.21,
+    "plane": 0.175,
+    "air": 0.23,
+    "item": 0.1,
+    "fx": 0.2,
+    "extra": 0.17,
+    "x-whiteflag": 0.2
+  },
+  "sheets": [
+    {
+      "file": "funcoes-a.jpg",
+      "group": "soldier",
+      "label": null,
+      "names": [
+        [
+          "rifle-idle",
+          "rifle-walk",
+          "rifle-body",
+          "rifle-act"
+        ],
+        [
+          "grenade-idle",
+          "grenade-walk",
+          "grenade-body",
+          "grenade-act"
+        ],
+        [
+          "bazooka-idle",
+          "bazooka-walk",
+          "bazooka-body",
+          "bazooka-act"
+        ],
+        [
+          "radio-idle",
+          "radio-walk",
+          "radio-body",
+          "radio-act"
+        ]
+      ]
+    },
+    {
+      "file": "funcoes-b.jpg",
+      "group": "soldier",
+      "label": null,
+      "names": [
+        [
+          "medic-idle",
+          "medic-walk",
+          "medic-body",
+          "medic-act"
+        ],
+        [
+          "engineer-idle",
+          "engineer-walk",
+          "engineer-body",
+          "engineer-act"
+        ],
+        [
+          "sniper-idle",
+          "sniper-walk",
+          "sniper-body",
+          "sniper-act"
+        ],
+        [
+          "flamer-idle",
+          "flamer-walk",
+          "flamer-body",
+          "flamer-act"
+        ]
+      ]
+    },
+    {
+      "file": "bracos.jpg",
+      "group": "arm",
+      "label": {
+        "side": "top",
+        "h": 72
+      },
+      "names": [
+        [
+          "arm-rifle",
+          "arm-rifle-fire",
+          "arm-sniper",
+          "arm-sniper-fire"
+        ],
+        [
+          "arm-bazooka",
+          "arm-bazooka-fire",
+          "arm-grenade",
+          "arm-throw"
+        ],
+        [
+          "arm-medkit",
+          "arm-wrench",
+          "arm-shovel",
+          "arm-flamer"
+        ],
+        [
+          "arm-flamer-fire",
+          "arm-phone",
+          "arm-flare",
+          "arm-empty"
+        ]
+      ]
+    },
+    {
+      "file": "extras.jpg",
+      "group": "extra",
+      "label": null,
+      "names": [
+        [
+          "x-run",
+          "x-kneel",
+          "x-prone",
+          "x-salute"
+        ],
+        [
+          "x-mg",
+          "x-cannon",
+          "x-mortar",
+          "x-moto"
+        ],
+        [
+          "x-headset",
+          "x-medic",
+          "x-whiteflag",
+          "x-hedgehog",
+          "x-ammobox"
+        ]
+      ]
+    },
+    {
+      "file": "tanque.jpg",
+      "group": "tank",
+      "label": {
+        "side": "bottom",
+        "h": 34
+      },
+      "names": [
+        [
+          "tank-hull1",
+          "tank-hull2",
+          "tank-hull3",
+          "tank-turret"
+        ],
+        [
+          "tank-barrel",
+          "tank-barrel-back",
+          "tank-cmdr1",
+          "tank-cmdr2"
+        ],
+        [
+          "tank-broken",
+          "tank-buried",
+          "tank-wreck",
+          "fx-flash"
+        ],
+        [
+          "fx-smoke1",
+          "fx-smoke2",
+          "fx-wrench",
+          "fx-shovel"
+        ]
+      ]
+    },
+    {
+      "file": "lancador-sub.jpg",
+      "group": "truck",
+      "label": {
+        "side": "top",
+        "h": 38
+      },
+      "names": [
+        [
+          "truck-idle",
+          "truck-walk1",
+          "truck-walk2",
+          "truck-fire"
+        ],
+        [
+          "truck-flat",
+          "truck-dead",
+          "truck-empty",
+          "truck-build"
+        ],
+        [
+          "sub",
+          "sub-under",
+          "sub-prop1",
+          "sub-prop2"
+        ],
+        [
+          "sub-launch",
+          "sub-damaged",
+          "sub-sinking",
+          "sub-periscope"
+        ]
+      ]
+    },
+    {
+      "file": "aviao.jpg",
+      "group": "plane",
+      "label": null,
+      "names": [
+        [
+          "plane1",
+          "plane2",
+          "plane3",
+          "plane4"
+        ],
+        [
+          "plane5",
+          "plane-drop",
+          "plane-burning"
+        ],
+        [
+          "para-soldier",
+          "para-empty",
+          "para-crate",
+          "para-landed"
+        ],
+        [
+          "plane-shadow1",
+          "plane-shadow2",
+          "fx-gas1",
+          "fx-gas2",
+          "fx-gas3"
+        ]
+      ]
+    },
+    {
+      "file": "itens.jpg",
+      "group": "item",
+      "label": {
+        "side": "bottom",
+        "h": 52
+      },
+      "names": [
+        [
+          "p-grenade",
+          "p-grenade-spin",
+          "p-rocket1",
+          "p-rocket2",
+          "p-missile",
+          "p-lmissile"
+        ],
+        [
+          "p-bomb",
+          "p-tshell",
+          "p-torpedo",
+          "p-bullet",
+          "crate-weapon",
+          "crate-health"
+        ],
+        [
+          "crate-weapon2",
+          "crate-health2",
+          "crate-tools",
+          "i-ladder",
+          "i-rope",
+          "i-backpack"
+        ]
+      ]
+    }
+  ]
+}
