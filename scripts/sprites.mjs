@@ -32,7 +32,9 @@ async function inPage({ sheets, scale, debug }) {
     });
 
   /** Fundo: magenta/lilas (vermelho e azul bem acima do verde) ou cinza claro. */
-  const purple = (r, g, b) => r > g + 25 && b > g + 25;
+  // folhas so de magenta puro (explosoes com aneis brancos) usam um corte mais duro
+  let PT = 25;
+  const purple = (r, g, b) => r > g + PT && b > g + PT;
   const grayBg = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) <= 30 && (r + g + b) / 3 >= 105;
 
   function grid(d, W, H) {
@@ -83,7 +85,7 @@ async function inPage({ sheets, scale, debug }) {
   }
 
   /** Recorta uma celula: tira o fundo e os rotulos; devolve RGBA aparado. */
-  function cut(d, W, c, label) {
+  function cut(d, W, c, label, lines) {
     const w = c.x1 - c.x0 + 1;
     const h = c.y1 - c.y0 + 1;
     const px = new Uint8ClampedArray(w * h * 4);
@@ -97,6 +99,7 @@ async function inPage({ sheets, scale, debug }) {
         px[o + 3] = 255;
       }
     }
+    if (lines) inpaint(px, w, h);
     const bg = new Uint8Array(w * h);
     const gray = (i) => grayBg(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
     // so usa o cinza como fundo se a borda da celula tem cinza (senao o branco
@@ -111,7 +114,7 @@ async function inPage({ sheets, scale, debug }) {
       nb++;
       if (gray(y * w + x)) ng++;
     }
-    const useGray = ng / nb > 0.02;
+    const useGray = PT < 60 && ng / nb > 0.02;
     const isBg = (i) => {
       const o = i * 4;
       return purple(px[o], px[o + 1], px[o + 2]) || (useGray && gray(i));
@@ -148,7 +151,9 @@ async function inPage({ sheets, scale, debug }) {
       if (bg[i]) continue;
       const o = i * 4;
       const [r, g, b] = [px[o], px[o + 1], px[o + 2]];
-      if (r > g + 12 && b > g + 12 && (r + b) / 2 > 110) bg[i] = 2;
+      const x = i % w;
+      const edge = (x > 0 && bg[i - 1] === 1) || (x < w - 1 && bg[i + 1] === 1) || (i >= w && bg[i - w] === 1) || (i < w * (h - 1) && bg[i + w] === 1);
+      if (edge && r > g + 12 && b > g + 12 && (r + b) / 2 > 110) bg[i] = 2;
     }
     if (useGray) {
       // quadradinhos cinza-claros presos entre as linhas da grade ou entre as pernas
@@ -236,8 +241,10 @@ async function inPage({ sheets, scale, debug }) {
       }
       n++;
       let drop = list.length < 8;
-      if (label && label.side === 'top' && by1 < label.h && by1 - by0 < 45) drop = true;
-      if (label && label.side === 'bottom' && by0 > h - label.h && by1 - by0 < 45) drop = true;
+      const top = label && (label.side === 'top' || label.side === 'both');
+      const bot = label && (label.side === 'bottom' || label.side === 'both');
+      if (top && by1 < label.h && by1 - by0 < 45) drop = true;
+      if (bot && by0 > h - (label.hb ?? label.h) && by1 - by0 < 45) drop = true;
       if (!drop) for (const i of list) keep[i] = 1;
     }
     let x0 = w;
@@ -269,6 +276,50 @@ async function inPage({ sheets, scale, debug }) {
       }
     }
     return { w: tw, h: th, px: out, ox: x0, oy: y0 };
+  }
+
+  /**
+   * Linhas pretas da grade que atravessam um desenho (o jato de fogo passa por
+   * cima delas): troca cada pixel da linha pela mistura dos vizinhos dos dois lados.
+   */
+  function inpaint(px, w, h) {
+    const dark = (x, y) => {
+      const o = (y * w + x) * 4;
+      return px[o] + px[o + 1] + px[o + 2] < 240;
+    };
+    const fix = (len, span, at) => {
+      // at(i, k) -> indice do pixel; i ao longo da linha, k atravessando
+      for (let k = 0; k < span; k++) {
+        let n = 0;
+        for (let i = 0; i < len; i++) if (dark(...at(i, k))) n++;
+        if (n < len * 0.85) continue;
+        let k1 = k;
+        while (k1 + 1 < span) {
+          let m = 0;
+          for (let i = 0; i < len; i++) if (dark(...at(i, k1 + 1))) m++;
+          if (m < len * 0.6) break;
+          k1++;
+        }
+        if (k1 - k > 8) continue;
+        const a = Math.max(0, k - 2);
+        const b = Math.min(span - 1, k1 + 2);
+        for (let i = 0; i < len; i++) {
+          const [ax, ay] = at(i, a);
+          const [bx, by] = at(i, b);
+          const oa = (ay * w + ax) * 4;
+          const ob = (by * w + bx) * 4;
+          for (let q = k; q <= k1; q++) {
+            const t = (q - a) / (b - a || 1);
+            const [qx, qy] = at(i, q);
+            const o = (qy * w + qx) * 4;
+            for (let ch = 0; ch < 3; ch++) px[o + ch] = px[oa + ch] + (px[ob + ch] - px[oa + ch]) * t;
+          }
+        }
+        k = k1;
+      }
+    };
+    fix(h, w, (i, k) => [k, i]);
+    fix(w, h, (i, k) => [i, k]);
   }
 
   /** Reduz por media de area (so dos pixels cheios) e corta o alfa no meio. */
@@ -391,9 +442,31 @@ async function inPage({ sheets, scale, debug }) {
     const g = c.getContext('2d');
     g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, im.width, im.height).data;
+    PT = sh.strict ? 60 : 25;
     const cells = grid(d, im.width, im.height);
     const got = [];
-    sh.names.forEach((row, ri) => {
+    for (const [name, x0, y0, x1, y1] of sh.boxes ?? []) {
+      const s = cut(d, im.width, { x0, y0, x1, y1 }, sh.label, sh.lines);
+      if (!s) throw new Error(`${sh.file}: caixa vazia ${name}`);
+      got.push({ name, s });
+    }
+    // texturas: recorte cru, sem tirar fundo
+    for (const [name, x0, y0, x1, y1] of sh.raw ?? []) {
+      const w = x1 - x0;
+      const h = y1 - y0;
+      const px = new Uint8ClampedArray(w * h * 4);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const s2 = ((y0 + y) * im.width + x0 + x) * 4;
+        const o = (y * w + x) * 4;
+        px[o] = d[s2];
+        px[o + 1] = d[s2 + 1];
+        px[o + 2] = d[s2 + 2];
+        // o roxo do fundo (entre as folhas da grama) vira transparente
+        px[o + 3] = d[s2] > d[s2 + 1] + 60 && d[s2 + 2] > d[s2 + 1] + 60 ? 0 : 255;
+      }
+      got.push({ name, s: { w, h, px } });
+    }
+    (sh.names ?? []).forEach((row, ri) => {
       row.forEach((name, ci) => {
         if (!name) return;
         const cell = cells[ri] && cells[ri][ci];

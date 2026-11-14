@@ -9,6 +9,7 @@ import { BALLOON, CANDLE, LAMP, TRAIN } from '../data/gadgets';
 import { TRACK } from '../data/maps';
 import type { Theme } from '../data/materials';
 import type { Gadget, World } from '../core/types';
+import { drawHoseSprite } from './spriteFx';
 
 type Ctx = CanvasRenderingContext2D;
 /** Fonte de pixel do MvpView (3x5), para rotulos curtos. */
@@ -222,6 +223,10 @@ export function drawGadgets(g: Ctx, w: World, cx: number, cy: number, frame: num
         break;
       }
       case 'hose':
+        if (drawHoseSprite(g, X, Y, k.dir)) {
+          if (k.on) rect(g, X + k.dir * 9, Y - 3, 2, 2, '#c8ecff');
+          break;
+        }
         disk(g, X, Y - 4, 5, '#2f8a3a');
         disk(g, X, Y - 4, 2, '#1f5a26');
         rect(g, X + k.dir * 5, Y - 3, 4, 2, '#d0a020');

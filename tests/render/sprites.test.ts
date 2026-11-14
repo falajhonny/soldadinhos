@@ -1,30 +1,35 @@
 /**
- * Atlas dos sprites desenhados a mao: todo quadro que o jogo usa existe, cabe
- * na imagem e tem o ponto de encaixe; a troca de cor do time so mexe no
- * plastico; sem o atlas carregado o jogo cai no desenho antigo.
+ * Atlas dos sprites desenhados a mao: todo quadro do atlas e usado pelo
+ * desenho do jogo, cabe na imagem e tem o ponto de encaixe; a troca de cor do
+ * time so mexe no plastico; sem o atlas carregado o jogo cai no desenho antigo.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { DIRT, GRASS, STEEL } from '../../src/data/materials';
 import { FRAMES } from '../../src/render/spriteAtlas';
 import { recolor, spriteMeta, spriteSize, spritesReady } from '../../src/render/sprites';
-import { drawCanopy, drawCrateSprite, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubSprite, drawTankSprite, drawVehicleUnit } from '../../src/render/spriteDraw';
+import {
+  drawBuildGhost,
+  drawBullet,
+  drawCanopy,
+  drawCrateSprite,
+  drawParaSoldier,
+  drawPlaneSprite,
+  drawProjSprite,
+  drawSoldier,
+  drawSubBuried,
+  drawSubSprite,
+  drawTankBuried,
+  drawTankSprite,
+  drawVehicleUnit,
+} from '../../src/render/spriteDraw';
+import { drawAASprite, drawBoomSprite, drawFlagSprite, drawPropSprite, drawWaves, texFor, texSample } from '../../src/render/spriteFx';
 
 const ROLES = ['rifle', 'grenade', 'bazooka', 'radio', 'medic', 'engineer', 'sniper', 'flamer'];
 
-/** Todos os quadros que o desenho usa. */
-const USED = [
-  ...ROLES.flatMap((r) => [`${r}-idle`, `${r}-walk`, `${r}-body`, `${r}-act`]),
-  ...['rifle', 'rifle-fire', 'sniper', 'sniper-fire', 'bazooka', 'flamer', 'flamer-fire', 'grenade', 'throw', 'medkit'].map((a) => `arm-${a}`),
-  'x-salute',
-  'x-whiteflag',
-  ...['truck-idle', 'truck-walk1', 'truck-walk2', 'truck-empty', 'truck-flat', 'truck-dead'],
-  ...['sub-prop1', 'sub-prop2', 'sub-damaged', 'sub-sinking'],
-  ...['tank-hull1', 'tank-hull2', 'tank-hull3', 'tank-turret', 'tank-barrel', 'tank-cmdr1', 'tank-cmdr2', 'tank-broken', 'tank-wreck'],
-  ...['plane1', 'plane2', 'plane3', 'plane4', 'para-empty'],
-  ...['crate-health', 'crate-tools', 'crate-weapon', 'i-rope'],
-  ...['p-grenade', 'p-rocket1', 'p-rocket2', 'p-tshell', 'p-lmissile', 'p-torpedo', 'p-missile'],
-];
+/** Arquivos que desenham com o atlas. */
+const DRAW_SRC = ['src/render/spriteDraw.ts', 'src/render/spriteFx.ts', 'src/render/mvp/MvpView.ts', 'src/render/sceneArt.ts'];
 
 /** Largura e altura do PNG (cabecalho IHDR). */
 function pngSize(file: string): { w: number; h: number } {
@@ -33,17 +38,32 @@ function pngSize(file: string): { w: number; h: number } {
 }
 
 describe('atlas de sprites', () => {
-  it('todo quadro usado existe e cabe na imagem', () => {
+  it('todo quadro do atlas aparece no desenho do jogo (nada sobrando)', () => {
+    const src = DRAW_SRC.map((f) => readFileSync(f, 'utf8')).join('\n');
+    const tick = '`';
+    const unused = Object.keys(FRAMES).filter((n) => {
+      if (src.includes(`'${n}'`)) return false;
+      // quadros numerados escolhidos na hora: `fire${...}`, `plane${...}`
+      const num = /^(.*?)(\d+)$/.exec(n);
+      if (num && src.includes(tick + (num[1] ?? '') + '${')) return false;
+      // quadros por funcao: `${r}-idle`, `${role}-body`...
+      const role = ROLES.find((r) => n.startsWith(`${r}-`));
+      const rest = role ? n.slice(role.length + 1) : '';
+      if (role && (src.includes(`-${rest}${tick}`) || src.includes(`'${rest}'`))) return false;
+      return true;
+    });
+    expect(unused).toEqual([]);
+  });
+
+  it('todo quadro existe e cabe na imagem', () => {
     const { w, h } = pngSize('public/sprites/atlas.png');
-    for (const n of USED) {
-      const f = FRAMES[n];
-      expect(f, n).toBeTruthy();
-      if (!f) continue;
+    for (const [n, f] of Object.entries(FRAMES)) {
       const [x = 0, y = 0, fw = 0, fh = 0] = f;
       expect(fw, n).toBeGreaterThan(0);
       expect(x + fw, n).toBeLessThanOrEqual(w);
       expect(y + fh, n).toBeLessThanOrEqual(h);
     }
+    for (const r of ROLES) for (const k of ['idle', 'walk', 'body', 'act']) expect(FRAMES[`${r}-${k}`], `${r}-${k}`).toBeTruthy();
   });
 
   it('bracos tem o ombro dentro do desenho; soldados tem base e capacete', () => {
@@ -92,13 +112,39 @@ describe('atlas de sprites', () => {
     expect(drawCanopy(g, 0, 0, 0)).toBe(false);
     expect(drawCrateSprite(g, 'med', 0, 0)).toBe(false);
     expect(drawProjSprite(g, 'rocket', 0, 0, 1, 0, 0)).toBe(false);
+    expect(drawBullet(g, 0, 0, 0)).toBe(false);
+    expect(drawBuildGhost(g, 'launcher', 0, 0, 1, 0, 1)).toBe(false);
+    expect(drawParaSoldier(g, 0, 0, 0)).toBe(false);
+    expect(drawSubBuried(g, 0, 0, 0, 1, -1, 0)).toBe(false);
+    expect(drawTankBuried(g, 0, 0, 1)).toBe(false);
+    expect(drawBoomSprite(g, 0, 0, 15, 3)).toBe(false);
+    expect(drawAASprite(g, { alive: true, hp: 45, ang: -1, team: 0, recoil: 0 }, 0, 0, 0)).toBe(false);
+    expect(drawFlagSprite(g, 0, 0, 0, 0.5, 0)).toBe(false);
+    expect(drawPropSprite(g, 'bucket', 0, 0, 12, false)).toBe(false);
+    expect(drawWaves(g, 0, 0, 0, 240)).toBe(false);
+    expect(texSample('tx-dirt', 0, 0, -1, [0, 0, 0])).toBe(false);
+  });
+
+  it('cada material do chao classico pega a textura certa', () => {
+    expect(texFor('yard', true, GRASS, 0, 9)?.n).toBe('tx-grass');
+    expect(texFor('yard', true, DIRT, 10, 9)?.n).toBe('tx-dirt');
+    expect(texFor('yard', true, DIRT, 39, 9)?.n).toBe('tx-deep');
+    expect(texFor('yard', true, DIRT, 1, 9)?.n).toBe('tx-edge-top');
+    expect(texFor('yard', true, DIRT, 10, 1)?.n).toBe('tx-edge-bot');
+    expect(texFor('sand', true, DIRT, 10, 9)?.n).toBe('tx-sand');
+    expect(texFor('bedroom', true, GRASS, 0, 9)?.n).toBe('tx-carpet');
+    expect(texFor('kitchen', true, DIRT, 10, 9)?.n).toBe('tx-kfloor');
+    expect(texFor('yard', true, STEEL, 5, 9)?.n).toBe('tx-steel');
+    // telas novas mantem a paleta delas
+    expect(texFor('garden', false, DIRT, 10, 9)).toBeNull();
   });
 
   it('a folha de origem de cada desenho esta no projeto', () => {
-    const cfg = JSON.parse(readFileSync('art/sheets.json', 'utf8')) as { sheets: { file: string; names: (string | null)[][] }[] };
+    type Box = [string, number, number, number, number];
+    const cfg = JSON.parse(readFileSync('art/sheets.json', 'utf8')) as { sheets: { file: string; names?: (string | null)[][]; boxes?: Box[]; raw?: Box[] }[] };
     const names = cfg.sheets.flatMap((s) => {
       expect(readFileSync(`art/sheets/${s.file}`).length).toBeGreaterThan(1000);
-      return s.names.flat().filter((n): n is string => !!n);
+      return [...(s.names ?? []).flat(), ...(s.boxes ?? []).map((b) => b[0]), ...(s.raw ?? []).map((b) => b[0])].filter((n): n is string => !!n);
     });
     expect(new Set(names).size).toBe(names.length);
     expect(Object.keys(FRAMES).sort()).toEqual([...names].sort());

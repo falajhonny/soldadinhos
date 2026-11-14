@@ -10,7 +10,23 @@
     "item": 0.1,
     "fx": 0.2,
     "extra": 0.17,
-    "x-whiteflag": 0.2
+    "x-whiteflag": 0.2,
+    "boom": 0.3,
+    "fx2": 0.2,
+    "fx3": 0.2,
+    "ui": 0.2,
+    "struct": 0.2,
+    "flag": 0.3,
+    "prop": 0.2,
+    "tex": 0.5,
+    "tuft": 0.15,
+    "can-closed": 0.22,
+    "can-open": 0.22,
+    "can-crushed": 0.22,
+    "tuft1": 0.15,
+    "tuft2": 0.15,
+    "tuft3": 0.15,
+    "tuft4": 0.15
   },
   "sheets": [
     {
@@ -265,6 +281,487 @@
           "i-ladder",
           "i-rope",
           "i-backpack"
+        ]
+      ]
+    },
+    {
+      "file": "explosoes.jpg",
+      "group": "boom",
+      "label": null,
+      "boxes": [
+        [
+          "ex-s1",
+          4,
+          4,
+          224,
+          232
+        ],
+        [
+          "ex-s2",
+          234,
+          4,
+          454,
+          232
+        ],
+        [
+          "ex-s3",
+          464,
+          4,
+          684,
+          232
+        ],
+        [
+          "ex-s4",
+          694,
+          4,
+          914,
+          232
+        ],
+        [
+          "ex-s5",
+          924,
+          4,
+          1144,
+          232
+        ],
+        [
+          "ex-s6",
+          1154,
+          4,
+          1372,
+          232
+        ],
+        [
+          "ex-b1",
+          30,
+          290,
+          200,
+          440
+        ],
+        [
+          "ex-b2",
+          245,
+          270,
+          440,
+          460
+        ],
+        [
+          "ex-b3",
+          450,
+          270,
+          700,
+          470
+        ],
+        [
+          "ex-b4",
+          685,
+          255,
+          912,
+          515
+        ],
+        [
+          "ex-b5",
+          915,
+          255,
+          1155,
+          512
+        ],
+        [
+          "ex-b6",
+          1160,
+          245,
+          1372,
+          512
+        ],
+        [
+          "ex-mush",
+          0,
+          515,
+          230,
+          766
+        ],
+        [
+          "ex-mush-dark",
+          232,
+          515,
+          455,
+          766
+        ],
+        [
+          "ex-column",
+          480,
+          518,
+          670,
+          766
+        ],
+        [
+          "ex-puff",
+          715,
+          570,
+          900,
+          730
+        ],
+        [
+          "ring-s",
+          970,
+          595,
+          1100,
+          695
+        ],
+        [
+          "ring-b",
+          1150,
+          548,
+          1372,
+          766
+        ]
+      ],
+      "strict": true
+    },
+    {
+      "file": "fumaca-detritos.jpg",
+      "group": "fx2",
+      "label": {
+        "side": "bottom",
+        "h": 42
+      },
+      "names": [
+        [
+          "smoke-s",
+          "smoke-m",
+          "smoke-l",
+          "smoke-ember"
+        ],
+        [
+          "dust1",
+          "dust2",
+          "dust-land",
+          "d-clods"
+        ],
+        [
+          "d-shards",
+          "d-splinters",
+          "d-plastic",
+          "spark2"
+        ],
+        [
+          "spark-star",
+          "star-boom",
+          "scorch",
+          "crater"
+        ]
+      ]
+    },
+    {
+      "file": "fogo-agua.jpg",
+      "group": "fx3",
+      "label": null,
+      "lines": true,
+      "boxes": [
+        [
+          "flame1",
+          4,
+          4,
+          341,
+          188
+        ],
+        [
+          "flame2",
+          349,
+          4,
+          684,
+          188
+        ],
+        [
+          "flame3",
+          693,
+          4,
+          1026,
+          188
+        ],
+        [
+          "flame4",
+          1035,
+          4,
+          1372,
+          188
+        ]
+      ],
+      "names": [
+        [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        [
+          "fire1",
+          "fire2",
+          "fire3",
+          "fire4",
+          "fire5",
+          "fire6"
+        ],
+        [
+          "melt",
+          "smoke-col",
+          "splash1",
+          "splash2",
+          "drop1",
+          "drop2"
+        ],
+        [
+          "ripple1",
+          "ripple2",
+          "bubbles1",
+          "bubbles2",
+          "wave1",
+          "wave2"
+        ]
+      ]
+    },
+    {
+      "file": "interface.jpg",
+      "group": "ui",
+      "label": {
+        "side": "both",
+        "h": 42,
+        "hb": 46
+      },
+      "names": [
+        [
+          "heal1",
+          "heal2",
+          "heal3",
+          "mark-s"
+        ],
+        [
+          "mark-b",
+          "eye-open",
+          "eye-closed",
+          "ric1"
+        ],
+        [
+          "ric2",
+          "ric3",
+          "combo-b",
+          "combo-s"
+        ],
+        [
+          "arrow",
+          "crosshair",
+          "target",
+          "heart"
+        ]
+      ]
+    },
+    {
+      "file": "estruturas.jpg",
+      "group": "struct",
+      "label": {
+        "side": "both",
+        "h": 46,
+        "hb": 50
+      },
+      "names": [
+        [
+          "aa-base",
+          "aa-gun",
+          "radar1",
+          "radar2",
+          "radar3",
+          "radar4"
+        ],
+        [
+          "aa-damaged",
+          "aa-dead",
+          "can-closed",
+          "can-open",
+          "can-crushed"
+        ],
+        [
+          "trench-back",
+          "trench-front",
+          "flag1",
+          "flag2",
+          "flag3"
+        ]
+      ]
+    },
+    {
+      "file": "objetos.jpg",
+      "group": "prop",
+      "label": {
+        "side": "bottom",
+        "h": 54
+      },
+      "names": [
+        [
+          "bucket",
+          "bucket-tipped",
+          "barrel",
+          "barrel-crushed",
+          "block",
+          "ball1"
+        ],
+        [
+          "sprinkler1",
+          "ball2",
+          "ball3",
+          "sprinkler3",
+          "sprinkler4",
+          "hose"
+        ],
+        [
+          "castle",
+          "plank",
+          "cone",
+          "car1",
+          "car2"
+        ]
+      ]
+    },
+    {
+      "file": "texturas.jpg",
+      "group": "tex",
+      "label": null,
+      "boxes": [
+        [
+          "tuft1",
+          800,
+          40,
+          892,
+          112
+        ],
+        [
+          "tuft2",
+          905,
+          45,
+          990,
+          110
+        ],
+        [
+          "tuft3",
+          800,
+          135,
+          885,
+          212
+        ],
+        [
+          "tuft4",
+          900,
+          135,
+          992,
+          212
+        ]
+      ],
+      "raw": [
+        [
+          "tx-dirt",
+          4,
+          44,
+          252,
+          252
+        ],
+        [
+          "tx-deep",
+          260,
+          44,
+          508,
+          252
+        ],
+        [
+          "tx-grass",
+          516,
+          60,
+          764,
+          252
+        ],
+        [
+          "tx-steel",
+          4,
+          300,
+          252,
+          508
+        ],
+        [
+          "tx-scorch",
+          260,
+          300,
+          508,
+          508
+        ],
+        [
+          "tx-sand",
+          516,
+          320,
+          764,
+          508
+        ],
+        [
+          "tx-wood",
+          772,
+          300,
+          1020,
+          508
+        ],
+        [
+          "tx-tile",
+          4,
+          556,
+          252,
+          764
+        ],
+        [
+          "tx-brick",
+          260,
+          556,
+          508,
+          764
+        ],
+        [
+          "tx-carpet",
+          516,
+          556,
+          764,
+          764
+        ],
+        [
+          "tx-kfloor",
+          772,
+          556,
+          1020,
+          764
+        ],
+        [
+          "tx-edge-top",
+          4,
+          804,
+          252,
+          832
+        ],
+        [
+          "tx-edge-bot",
+          260,
+          804,
+          508,
+          832
+        ],
+        [
+          "tx-edge-steel",
+          516,
+          800,
+          764,
+          816
+        ],
+        [
+          "tx-mud",
+          772,
+          812,
+          1020,
+          1020
         ]
       ]
     }
