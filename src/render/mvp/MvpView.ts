@@ -22,7 +22,7 @@ import { drawBoss } from '../bossArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
 import { SCALE, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
-import { DECOR, addSfx, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawCombo, drawCrosshair, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
+import { DECOR, addSfx, drawLandDust, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawCombo, drawCrosshair, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
 import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
@@ -219,7 +219,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     let tAng = null;
     if (isAct && u.role === 'radio' && game.targetX) { const tX = game.targetX[u.team]; if (tX != null) tAng = Math.atan2((u.y - 16) - surfaceAt(tX), Math.abs(tX - u.x) + 1) * 180 / Math.PI; }
     const dig = w.dig && w.dig.uid === u.id ? (SHOVEL.frames - w.dig.t) * 0.5 : null;
-    const look = { active: isAct, fired: game.fired, charging: game.charging, power: game.power, frameN, outcome: outcomeOf(u), dig, targetAng: tAng, landT: u.landT ?? 99 };
+    const look = { active: isAct, fired: game.fired, charging: game.charging, power: game.power, frameN, outcome: outcomeOf(u), dig, targetAng: tAng };
     if (drawSoldier(g, u, look)) return;
     g.translate(-14, -26); const P = PAL[u.team];
     const active = activeUnit() === u && !game.fired && (game.phase === 'aim' || game.phase === 'intro');
@@ -1145,6 +1145,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       const P = PAL[u.team]; for (let i = -10; i <= 10; i++) { const h = Math.round(Math.sqrt(100 - i * i) * 0.55); ctx.fillStyle = (Math.floor((i + 10) / 4) % 2) ? P.L : P.M; ctx.fillRect(X + i, Y - 27 - h, 1, h + 1); } ctx.fillStyle = PAL[u.team].K; ctx.fillRect(X - 10, Y - 27, 21, 1);
     }
     if (!u.alive && u.melted && !ROLES[u.role].vehicle && drawMelt(ctx, X, Y, u.team)) return;
+    // poeira do pouso atras do soldado (o desenho do soldado continua o mesmo)
+    if (u.alive && (u.landT ?? 99) < 16 && !ROLES[u.role].vehicle) drawLandDust(ctx, X, Y, u.landT, u.team, u.facing);
     if (!paraWhole) {
     composeUnit(u);
     let img = u.c; if (u.burn > 0 && u.alive && frameN % 10 < 5) { u.wg.clearRect(0, 0, 80, 64); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-atop'; u.wg.fillStyle = 'rgba(255,120,30,.45)'; u.wg.fillRect(0, 0, 80, 64); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
