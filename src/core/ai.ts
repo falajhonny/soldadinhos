@@ -10,7 +10,7 @@ import { AI_WEIGHTS, DIFFICULTIES } from '../data/difficulty';
 import { G, JUMP_VX, JUMP_VY, WORLD_W } from '../data/constants';
 import { MISSION, TERRITORY } from '../data/gadgets';
 import { BOOMS, type BoomId } from '../data/booms';
-import { BULLETS, FLAMER, MEDKIT, ROLES } from '../data/roles';
+import { BULLETS, aimLimits, FLAMER, MEDKIT, ROLES } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
 import { Rng, clamp } from './rng';
 import { solid, waterY } from './terrain';
@@ -371,7 +371,7 @@ export interface Ghost {
  */
 export function ghostPositions(w: World, u: Unit, maxD: number, jump = false): Ghost[] {
   const out: Ghost[] = [{ x: u.x, y: u.y, dir: 0, d: 0 }];
-  if (u.role === 'sub') return out;
+  if (u.role === 'sub' || ROLES[u.role].fixed) return out;
 
   for (const dir of [-1, 1] as const) {
     const g: Body = { x: u.x, y: u.y, hw: u.hw, hh: u.hh, spd: u.spd, step: u.step };
@@ -636,6 +636,17 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
         );
       }
       const near = foes.reduce((a, b) => (Math.abs(a.x - u.x) < Math.abs(b.x - u.x) ? a : b));
+      const toFoe: 1 | -1 = near.x > u.x ? 1 : -1;
+      // morteiro e metralhadora: um de cada vivo por time
+      for (const [bp, role, score] of [[3, 'mortar', 22], [4, 'mg', 18]] as const) {
+        if (w.teams[team].inv.parts > 0 && !w.units.some((o) => o.alive && o.team === team && o.role === role)) {
+          consider({ uid: u.id, kind: 'build', dir: 0, dist: 0, facing: toFoe, aim: u.aim, power: 0, bp }, score);
+        }
+      }
+      // ourico de aco: vale quando o inimigo anda de tanque
+      if (foes.some((f) => f.inTank >= 0)) {
+        consider({ uid: u.id, kind: 'build', dir: 0, dist: 0, facing: toFoe, aim: u.aim, power: 0, bp: 5 }, 12);
+      }
       consider(
         {
           uid: u.id,
@@ -680,9 +691,10 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
       const gu = ghostUnit(u, pos);
       const movePenalty = pos.d * AI_WEIGHTS.movePerPx;
 
-      if (u.role === 'rifle' || u.role === 'sniper') {
-        const b = u.role === 'sniper' ? BULLETS.sniper : BULLETS.rifle;
-        const totalDmg = u.role === 'sniper' ? b.dmg : b.dmg * BULLETS.rifle.shots;
+      if (u.role === 'rifle' || u.role === 'sniper' || u.role === 'mg') {
+        const b = u.role === 'sniper' ? BULLETS.sniper : u.role === 'mg' ? BULLETS.mg : BULLETS.rifle;
+        const totalDmg = b.dmg * b.shots;
+        const [alo, ahi] = aimLimits(u.role);
         for (const f of foes) {
           const tank = f.inTank >= 0 ? w.tanks[f.inTank] : undefined;
           const fx = tank ? tank.x : f.x;
@@ -693,7 +705,7 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
           if (dist > b.range) continue;
           const facing: 1 | -1 = dx >= 0 ? 1 : -1;
           const aim = (Math.atan2(-dy, Math.abs(dx)) * 180) / Math.PI;
-          if (Math.abs(aim) > 85) continue;
+          if (aim < alo || aim > ahi) continue;
           const m = muzzle(gu, facing, aim, 12);
           const h = raycast(w, m.x, m.y, m.dx, m.dy, b.range + 10, u.id);
           if (h.unit?.id !== f.id || tank || f.role === 'sub') continue;
@@ -728,13 +740,12 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
         continue;
       }
 
-      if (['grenade', 'bazooka', 'medic', 'launcher', 'sub'].includes(u.role)) {
+      if (['grenade', 'bazooka', 'medic', 'launcher', 'sub', 'mortar'].includes(u.role)) {
         const def = ROLES[u.role];
         if (!def.proj) continue;
         const step = pos.d === 0 ? 5 : 10;
         const pstep = pos.d === 0 ? 0.075 : 0.125;
-        const amin = u.role === 'sub' ? 20 : u.role === 'launcher' ? 5 : -15;
-        const amax = u.role === 'sub' ? 90 : u.role === 'launcher' ? 80 : 85;
+        const [amin, amax] = u.role === 'grenade' || u.role === 'bazooka' || u.role === 'medic' ? [-15, 85] : aimLimits(u.role);
 
         for (const facing of [-1, 1] as const) {
           for (let aim = amin; aim <= amax; aim += step) {

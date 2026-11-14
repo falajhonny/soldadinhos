@@ -22,6 +22,8 @@ export const ROLE_POSE: Record<RoleId, ToyPose> = {
   tank: 'charge',
   launcher: 'point',
   sub: 'binoculars',
+  mortar: 'kneel',
+  mg: 'crawl',
 } as Record<RoleId, ToyPose>;
 
 const GREEN = { body: '#3f8f37', light: '#7fd36b', dark: '#1d4a1a' };

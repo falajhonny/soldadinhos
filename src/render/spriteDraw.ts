@@ -191,6 +191,23 @@ export function drawVehicleUnit(g: CanvasRenderingContext2D, u: SoldierLook, loa
     drawSprite(g, n, 0, 1, { tint, scale: 0.75 });
     return true;
   }
+  if (u.role === 'mortar') {
+    // guarnicao de dois: o tubo cospe fogo e fumaca ao atirar
+    const kick = u.recoil > 0 ? 1 : 0;
+    drawSprite(g, 'x-mortar', 0, 1 + kick, { tint });
+    if (u.recoil > 0 && u.alive) {
+      drawSprite(g, 'fx-flash', -2, -16, { ax: 0, ay: 14, rot: -Math.PI / 2.6, scale: 0.4 });
+      drawSprite(g, 'smoke-s', -3, -18, { scale: 0.5, alpha: 0.7 });
+    }
+    return true;
+  }
+  if (u.role === 'mg') {
+    // metralhadora no tripe: o cano treme e solta clarao a cada tiro
+    const kick = u.recoil > 0 ? (Math.floor(frameN / 2) % 2 ? -1 : 0) : 0;
+    drawSprite(g, 'x-mg', kick, 1, { tint });
+    if (u.recoil > 0 && u.alive && frameN % 4 < 2) drawSprite(g, 'fx-flash', 16 + kick, -13, { ax: 0, ay: 14, scale: 0.32 });
+    return true;
+  }
   return false;
 }
 
@@ -198,6 +215,8 @@ export function drawVehicleUnit(g: CanvasRenderingContext2D, u: SoldierLook, loa
 export function drawBuildGhost(g: CanvasRenderingContext2D, kind: string, X: number, Y: number, facing: number, team: number, alpha: number): boolean {
   if (!spritesReady()) return false;
   if (kind === 'sand') return drawSprite(g, 'trench-front', X, Y + 1, { scale: 0.45, alpha });
+  if (kind === 'mortar' || kind === 'mg') return drawSprite(g, kind === 'mg' ? 'x-mg' : 'x-mortar', X, Y + 1, { flip: facing < 0, tint: teamTint(team), alpha });
+  if (kind === 'hedgehog') return drawSprite(g, 'x-hedgehog', X, Y + 1, { scale: 1.1, alpha });
   if (kind === 'sub') return drawSprite(g, 'sub', X, Y + 1, { flip: facing < 0, tint: teamTint(team), scale: 0.75, alpha });
   return drawSprite(g, 'truck-build', X, Y + 1, { flip: facing < 0, tint: teamTint(team), alpha });
 }

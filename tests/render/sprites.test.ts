@@ -114,6 +114,8 @@ describe('atlas de sprites', () => {
     expect(drawProjSprite(g, 'rocket', 0, 0, 1, 0, 0)).toBe(false);
     expect(drawBullet(g, 0, 0, 0)).toBe(false);
     expect(drawBuildGhost(g, 'launcher', 0, 0, 1, 0, 1)).toBe(false);
+    expect(drawBuildGhost(g, 'hedgehog', 0, 0, 1, 0, 1)).toBe(false);
+    expect(drawVehicleUnit(g, { ...u, role: 'mortar' }, true, 0)).toBe(false);
     expect(drawParaSoldier(g, 0, 0, 0)).toBe(false);
     expect(drawSubBuried(g, 0, 0, 0, 1, -1, 0)).toBe(false);
     expect(drawTankBuried(g, 0, 0, 1)).toBe(false);

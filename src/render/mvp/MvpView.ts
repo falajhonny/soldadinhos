@@ -20,7 +20,7 @@ import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
-import { SCALE, spritesReady } from '../sprites';
+import { SCALE, spritePixels, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
 import { DECOR, addSfx, drawLandDust, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawCombo, drawCrosshair, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
 import { JETPACK, SHOVEL } from '../../data/items';
@@ -29,7 +29,7 @@ import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../co
 import { activeUnit as coreActive, isCpu, startTurn } from '../../core/turns';
 import { muzzle as coreMuzzle, raycast as coreRaycast, makeProj as coreMakeProj, stepProj as coreStepProj } from '../../core/physics';
 import { launcherSpot as coreLauncherSpot, subSpot as coreSubSpot } from '../../core/ai';
-import { BLUEPRINTS, skipSetup as coreSkipSetup, step } from '../../core/world';
+import { BLUEPRINTS, HEDGE_H, HEDGE_W, skipSetup as coreSkipSetup, step } from '../../core/world';
 import type { World, FrameInput } from '../../core/types';
 import type { Audio } from '../../audio/sfx';
 import type { Controls } from '../../ui/gbaControls';
@@ -152,8 +152,17 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
         else if (m !== STEEL && m !== SAND && y < H - 1 && terr[i + W] === AIR) c = [c[0] - 30, c[1] - 30, c[2] - 20];
         if (m === STEEL && ((x > 0 && terr[i - 1] === AIR) || (y > 0 && terr[i - W] === AIR))) c = [60, 66, 74];
       }
+      // ourico de aco do engenheiro: o aco pega a cor do desenho x-hedgehog (atlas no dobro do jogo)
+      const hg = m === STEEL && tex && w.hedges ? w.hedges.find((h) => x >= h.x && x < h.x + HEDGE_W && y >= h.y && y < h.y + HEDGE_H + 6) : null;
+      const hp = hg ? spritePixels('x-hedgehog') : null;
       for (let k = 0; k < 4; k++) {
         const px = 2 * x + (k & 1), py = 2 * y + (k >> 1), o = (py * TW + px) * 4;
+        if (hp) {
+          const sx = px - 2 * hg.x, sy = py - 2 * hg.y, j = (sy * hp.w + sx) * 4;
+          const on = sx >= 0 && sy >= 0 && sx < hp.w && sy < hp.h && hp.d[j + 3] > 100;
+          d[o] = on ? hp.d[j] : 34; d[o + 1] = on ? hp.d[j + 1] : 70; d[o + 2] = on ? hp.d[j + 2] : 30; d[o + 3] = 255;
+          continue;
+        }
         const t = tx && texSample(tx.n, px, py, tx.row, c3);
         d[o] = t ? c3[0] : c[0]; d[o + 1] = t ? c3[1] : c[1]; d[o + 2] = t ? c3[2] : c[2]; d[o + 3] = 255;
       }
@@ -161,6 +170,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     tctx.putImageData(timg, 0, 0, x0 * 2, y0 * 2, (x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2);
     miniDirty = true;
   }
+  function groundBelow(x, y) { x = Math.round(x); y = Math.floor(y); while (y < H && !terr[y * W + x]) y++; return y; }
   function surfaceAt(x) { x = clamp(Math.round(x), 0, W - 1); for (let y = 0; y < H; y++) if (terr[y * W + x]) return y; return H; }
   function groundAt(x) { x = clamp(Math.round(x), 0, W - 1); for (let y = 0; y < H; y++) { const m = terr[y * W + x]; if (m === DIRT || m === GRASS || m === TILE) return y; } return H; }
   let tufts = [], decor = [];
@@ -296,6 +306,14 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (drawVehicleUnit(g, u, loaded, frameN)) return;
     g.translate(-14, -26);
     const a = u.aim * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a);
+    if (u.role === 'mortar' || u.role === 'mg') {
+      // desenho simples sem o atlas: base, cano na mira e o atirador agachado
+      const mg = u.role === 'mg', px = mg ? 16 : 13, py = mg ? 19 : 22;
+      g.fillStyle = '#3a3a3a'; if (mg) { g.fillRect(13, 20, 1, 6); g.fillRect(16, 20, 1, 6); g.fillRect(19, 20, 1, 6); } else g.fillRect(8, 24, 11, 2);
+      gline(g, px, py, dx, dy, 0, mg ? 10 - u.recoil : 9, '#202020', mg ? 2 : 3);
+      g.fillStyle = P.K; g.fillRect(5, 15, 6, 11); g.fillStyle = P.M; g.fillRect(6, 16, 4, 9); g.fillStyle = P.L; g.fillRect(6, 13, 4, 3); g.fillStyle = P.K; g.fillRect(5, 12, 6, 2);
+      return;
+    }
     if (u.role === 'launcher') {
       const px = 12, py = 14; gline(g, px, py, dx, dy, -3, 10 - u.recoil, P.K, 3); gline(g, px, py, dx, dy, -2, 9 - u.recoil, P.D, 1); gline(g, px + dy, py - dx, dx, dy, -1, 8 - u.recoil, P.L, 1);
       if (loaded) { g.fillStyle = '#f0f0f0'; g.fillRect(Math.round(px + dx * 9), Math.round(py + dy * 9) - 1, 2, 2); g.fillStyle = '#d03030'; g.fillRect(Math.round(px + dx * 11), Math.round(py + dy * 11) - 1, 1, 2); }
@@ -1155,6 +1173,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     let rot = u.tilt + (u.rotS || 0); let teeter = false;
     if (u.alive && u.grounded && !u.moving && !ROLES[u.role].vehicle && !u.para) { const l = solid(u.x - 2, u.y + 1), r = solid(u.x + 2, u.y + 1); if (l !== r && !solid(u.x + (l ? 3 : -3), u.y + 3)) { teeter = true; rot += Math.sin(frameN * 0.25) * 0.14 * (l ? 1 : -1); } }
     if (!u.alive && !ROLES[u.role].vehicle) { const k = Math.min(1, u.deadT / 22); rot = -(Math.PI / 2) * (k * k * (3 - 2 * k)); }
+    if (!u.alive && ROLES[u.role].vehicle && u.role !== 'sub' && (u.deadT ?? 0) < 900) { drawGroundFire(ctx, X - 4, Y, frameN, u.id, 0.4); drawGroundFire(ctx, X + 6, Y, frameN, u.id + 3, 0.32); if (frameN % 45 === u.id % 45) addSfx(sfxs, { seq: ['smoke-col'], x: u.x, y: u.y - 4, vy: -0.25, life: 80, anchor: 'b', scale: 0.4 }); }
     if (!u.alive && ROLES[u.role].vehicle) { ctx.globalAlpha = 0.6; ctx.filter = 'grayscale(1) brightness(.5)'; }
     ctx.save(); ctx.translate(X, Y + 1); ctx.scale(u.facing, 1); if (rot) ctx.rotate(rot);
     if (!u.alive) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.85); ctx.drawImage(img, -20, -26, 40, 32); ctx.restore(); ctx.globalAlpha = 1; ctx.filter = 'none';
@@ -1191,6 +1210,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
         const b2 = BP[u.bp];
         if (b2 === 'sand' && drawBuildGhost(ctx, 'sand', Math.round(u.x + u.facing * 9 - cx), Y, u.facing, u.team, frameN % 20 < 10 ? 0.75 : 0.5)) { /* sacos de areia */ }
         else if (b2 === 'sand') { const x0 = Math.round(u.x + u.facing * 7 - cx); ctx.fillStyle = 'rgba(200,170,110,.45)'; ctx.fillRect(u.facing > 0 ? x0 : x0 - 3, Y - 15, 4, 15); }
+        else if (b2 === 'hedgehog') { const hx = Math.round(u.x + u.facing * 13 - cx); if (!drawBuildGhost(ctx, 'hedgehog', hx, Math.round(groundBelow(u.x + u.facing * 13, u.y - 18) - cy), u.facing, u.team, frameN % 20 < 10 ? 0.75 : 0.45)) { ctx.strokeStyle = 'rgba(160,170,180,.8)'; ctx.beginPath(); ctx.moveTo(hx - 6, Y - 10); ctx.lineTo(hx + 6, Y); ctx.moveTo(hx + 6, Y - 10); ctx.lineTo(hx - 6, Y); ctx.stroke(); } }
         else {
           const sp = b2 === 'sub' ? subSpot(u) : launcherSpot(u);
           if (sp && drawBuildGhost(ctx, b2, Math.round(sp.x - cx), Math.round(sp.y - cy), u.facing, u.team, frameN % 20 < 10 ? 0.7 : 0.45)) drawNum('+', Math.round(sp.x - cx), Math.round(sp.y - cy) - 20, '#80e0ff');

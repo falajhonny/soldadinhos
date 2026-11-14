@@ -31,6 +31,9 @@ import { gadgetsTurnStart } from './gadgets';
 import { modeEndTurn, modeTurnStart, modeWinner } from './modes';
 import type { CrateType, PlaneDrop, TeamId, World } from './types';
 
+/** Tiros da vigia automatica da metralhadora fixa. */
+export const MG_GUARD_SHOTS = 3;
+
 /** Unidade ativa do time da vez. */
 export function activeUnit(w: World): World['units'][number] | undefined {
   return w.units[w.active[w.cur]];
@@ -213,6 +216,10 @@ export function startTurn(w: World): void {
 
   // a vigia do proprio time expira
   for (const u of w.units) if (u.team === team) u.guard = null;
+  // metralhadora fixa: no turno do inimigo ela vigia sozinha a mira que ficou
+  for (const u of w.units) {
+    if (u.team !== team && u.alive && u.role === 'mg' && !u.guard) u.guard = { aim: u.aim, facing: u.facing, shots: MG_GUARD_SHOTS };
+  }
   for (const u of w.units) if (u.team === team) u.movedThisTurn = false;
 
   // queimaduras

@@ -36,7 +36,7 @@ import { BOSSES, BOSS_HITS, BOSS_TEAM } from '../data/bosses';
 import { bossCenter, bossDist, liveBoss } from './bossBody';
 
 /** Armas pesadas: o que acerta em cheio o robo com a blindagem aberta. */
-const HEAVY: readonly string[] = ['bazooka', 'launcher', 'radio', 'tank', 'sub'];
+const HEAVY: readonly string[] = ['bazooka', 'launcher', 'radio', 'tank', 'sub', 'mortar'];
 
 /**
  * Dano no chefe. O Robo de Pilha tem blindagem: fechada, quase nada passa e so
@@ -143,7 +143,8 @@ export function effectiveness(
   if (!ROLES[target.role].vehicle || !src.kind) return { mul: 1, banner: null };
   let eff = 1;
   if (src.kind === 'bullet') {
-    eff = target.role === 'launcher' ? 1.5 : 0.25;
+    // pneu do lanca-missil fura; a guarnicao do morteiro e da metralhadora fica meio exposta
+    eff = target.role === 'launcher' ? 1.5 : target.role === 'mortar' || target.role === 'mg' ? 0.6 : 0.25;
   } else if (src.role && ['bazooka', 'launcher', 'tank', 'sub'].includes(src.role)) {
     eff = 1.5;
   } else if (src.role === 'grenade' && target.role === 'sub') {

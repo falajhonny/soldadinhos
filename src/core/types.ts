@@ -655,6 +655,8 @@ export interface World {
   structs: Structure[];
   props: Prop[];
   fires: Fire[];
+  /** Ourico de aco do engenheiro: canto de cima-esquerda da caixa 13x10 (o aco fica no terreno). */
+  hedges?: { x: number; y: number }[];
   flames: Flame[];
   crates: Crate[];
   balls: Ball[];

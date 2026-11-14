@@ -206,6 +206,10 @@ export function stepProj(w: World, p: Projectile, wind: number): ProjStep {
     p.vy += G * 0.5;
   } else if (p.type === 'tshell') {
     p.vy += G * 0.6;
+  } else if (p.type === 'mshell') {
+    // granada de morteiro: sobe alto e cai quase reta, o vento empurra pouco
+    p.vy += G * 0.75;
+    p.vx += wind * 0.012 * p.wm;
   } else {
     // missil aereo do radio: cai reto, acelerando ate 5,5
     p.vy = Math.min(p.vy + 0.1, 5.5);

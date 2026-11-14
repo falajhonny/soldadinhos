@@ -15,7 +15,9 @@ export type RoleId =
   | 'sniper'
   | 'flamer'
   | 'launcher'
-  | 'sub';
+  | 'sub'
+  | 'mortar'
+  | 'mg';
 
 export type ProjectileType =
   | 'grenade'
@@ -25,7 +27,8 @@ export type ProjectileType =
   | 'torpedo'
   | 'missile'
   | 'tshell'
-  | 'shell';
+  | 'shell'
+  | 'mshell';
 
 export interface RoleDef {
   /** Nome da funcao em pt-BR. */
@@ -46,6 +49,8 @@ export interface RoleDef {
   readonly speed?: number;
   /** E um veiculo construido pelo engenheiro. */
   readonly vehicle?: boolean;
+  /** Fica preso no chao: nao anda nem pula (morteiro, metralhadora). */
+  readonly fixed?: boolean;
   /** Vida inicial; ausente usa UNIT_HP. */
   readonly hp?: number;
   /** Meia-largura da hitbox; ausente usa UNIT_HW. */
@@ -163,7 +168,43 @@ export const ROLES: Readonly<Record<RoleId, RoleDef>> = {
     hh: 11,
     info: 'Vive na poça: não afunda e bala quase não pega. ◀▶ navega, segure A: míssil que sai de baixo d’água.',
   },
+  mortar: {
+    nome: 'Morteiro',
+    icon: '🎯',
+    arma: 'Morteiro',
+    charge: true,
+    vehicle: true,
+    fixed: true,
+    proj: 'mshell',
+    boom: 'mortar',
+    speed: 6.2,
+    hp: 45,
+    hw: 7,
+    hh: 9,
+    info: 'Fixo no chão. Segure A: granada em arco ALTO que cai por cima das trincheiras. Só mira para o alto.',
+  },
+  mg: {
+    nome: 'Metralhadora',
+    icon: '🔩',
+    arma: 'Metralhadora',
+    charge: false,
+    vehicle: true,
+    fixed: true,
+    hp: 50,
+    hw: 8,
+    hh: 8,
+    info: 'Fixa no chão. A: rajada de 6 tiros. No turno do inimigo ela VIGIA sozinha a mira que ficou.',
+  },
 };
+
+/** Limites da mira de cada funcao, em graus. */
+export function aimLimits(role: RoleId): [number, number] {
+  if (role === 'sub') return [20, 90];
+  if (role === 'launcher') return [5, 80];
+  if (role === 'mortar') return [40, 88];
+  if (role === 'mg') return [-25, 45];
+  return [-85, 85];
+}
 
 /** Ordem de apresentacao das funcoes de soldado na escolha de esquadrao. */
 export const ROLE_ORDER: readonly RoleId[] = [
@@ -183,6 +224,7 @@ export const ROLES_START: readonly RoleId[] = ['rifle', 'grenade', 'bazooka', 'r
 /** Armas de bala instantanea: alcance e dano por tiro. Especificacao secao 7. */
 export const BULLETS = {
   rifle: { range: 260, dmg: 12, shots: 3, interval: 7, spread: 1.8 },
+  mg: { range: 220, dmg: 9, shots: 6, interval: 5, spread: 2.4 },
   sniper: { range: 430, dmg: 40, shots: 1, interval: 0, spread: 0, spreadMoved: 3 },
 } as const;
 
@@ -213,7 +255,9 @@ export const NAMES: readonly Readonly<Record<RoleId, string>>[] = [
     'sniper': 'Sd. Mira',
     'flamer': 'Cb. Brasa',
     'launcher': 'Lança-míssil',
-    'sub': 'Submarino'
+    'sub': 'Submarino',
+    'mortar': 'Morteiro',
+    'mg': 'Metralhadora'
   },
   {
     'rifle': 'Sgt. Duna',
@@ -225,7 +269,9 @@ export const NAMES: readonly Readonly<Record<RoleId, string>>[] = [
     'sniper': 'Sd. Lupa',
     'flamer': 'Cb. Fagulha',
     'launcher': 'Lança-míssil',
-    'sub': 'Submarino'
+    'sub': 'Submarino',
+    'mortar': 'Morteiro',
+    'mg': 'Metralhadora'
   }
 ];
 
