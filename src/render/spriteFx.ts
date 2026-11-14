@@ -274,6 +274,9 @@ export function drawFlagSprite(g: CanvasRenderingContext2D, X: number, Y: number
 /** Balde, barril ou bloco de brinquedo. Base em (X, Y); h = altura no jogo. */
 export function drawPropSprite(g: CanvasRenderingContext2D, type: string, X: number, Y: number, h: number, hurt: boolean): boolean {
   if (!spritesReady()) return false;
+  if (type === 'cone') return drawSprite(g, 'cone', X, Y + 1, { scale: h / hOf('cone'), rot: hurt ? 0.25 : 0 });
+  // castelo de areia: ferido, fica mais baixo (desmanchando)
+  if (type === 'castle') return drawSprite(g, 'castle', X, Y + 1, { scale: (h / hOf('castle')) * (hurt ? 0.85 : 1) });
   const n = type === 'bucket' ? (hurt ? 'bucket-tipped' : 'bucket') : type === 'barrel' ? (hurt ? 'barrel-crushed' : 'barrel') : type === 'block' ? 'block' : null;
   if (!n) return false;
   const base = type === 'bucket' ? 'bucket' : type === 'barrel' ? 'barrel' : 'block';
@@ -318,10 +321,18 @@ export function drawTuft(g: CanvasRenderingContext2D, X: number, Y: number, kind
  */
 export const DECOR: Readonly<Record<string, readonly string[]>> = {
   yard: ['x-cannon', 'x-mortar', 'x-moto', 'x-mg', 'x-prone', 'x-hedgehog', 'x-medic', 'i-ladder', 'cone', 'plank'],
-  sand: ['castle', 'x-hedgehog', 'cone', 'x-prone', 'x-cannon'],
+  sand: ['x-hedgehog', 'x-prone', 'x-cannon', 'x-medic'],
   kitchen: ['plank', 'cone', 'x-mg', 'i-ladder', 'x-moto'],
   bedroom: ['x-mortar', 'x-medic', 'cone', 'x-cannon', 'i-ladder'],
 };
+
+/** Escada do engenheiro, base em (X, Y), com h pixels de altura (o desenho se repete). */
+export function drawLadder(g: CanvasRenderingContext2D, X: number, Y: number, h: number): boolean {
+  if (!spritesReady()) return false;
+  const sh = hOf('i-ladder') * 1.6;
+  for (let y = 0; y < h; y += sh - 1) drawSprite(g, 'i-ladder', X, Math.round(Y + 1 - y), { scale: 1.6 });
+  return true;
+}
 
 export function drawDecor(g: CanvasRenderingContext2D, n: string, X: number, Y: number, flip: boolean): boolean {
   if (!spritesReady()) return false;

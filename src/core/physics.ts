@@ -90,6 +90,11 @@ export function walkStep(w: World, body: Body, dir: 1 | -1): boolean {
   return false;
 }
 
+/** Esta encostado numa escada do engenheiro? */
+export function onLadder(w: World, u: Pick<Unit, 'x' | 'y'>): boolean {
+  return !!w.ladders?.some((l) => Math.abs(u.x - l.x) <= 5 && u.y <= l.y + 1 && u.y >= l.y - l.h - 1);
+}
+
 /** Atrito do chao conforme o clima. */
 export function groundFriction(w: World): number {
   return w.weather === 'chuva' ? FRICTION_RAIN : FRICTION_DRY;
@@ -480,7 +485,7 @@ export function stepUnit(
     return;
   }
 
-  const g = onGround(w, u.x, u.y, u.hw);
+  const g = onGround(w, u.x, u.y, u.hw) || (u.alive && onLadder(w, u));
   if (g && u.vy >= 0) {
     u.grounded = true;
     u.vy = 0;

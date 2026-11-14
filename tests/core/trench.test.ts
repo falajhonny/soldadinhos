@@ -221,3 +221,83 @@ describe('ourico de aco', () => {
     expect(e.x).toBeLessThan(h.x + HEDGE_W);
   });
 });
+
+describe('escada, ponte, moto, canhao e obstaculos', () => {
+  it('a escada encostada na parede deixa o soldado subir', () => {
+    const w = flatWorld();
+    const e = engineer(w, 0);
+    // parede de 24 px na frente do engenheiro
+    for (let y = GROUND - 24; y < GROUND; y++) for (let x = 70; x < 200; x++) w.terrain[y * WORLD_W + x] = 1;
+    e.bp = BLUEPRINTS.indexOf('ladder');
+    expect(build(w, e)).toBe(true);
+    expect(w.ladders).toHaveLength(1);
+    w.active[0] = e.id;
+    w.fuel = 9999;
+    run(w, 200, { right: true });
+    expect(e.y).toBeLessThan(GROUND - 20);
+    expect(e.x).toBeGreaterThan(70);
+  });
+
+  it('sem parede na frente nao monta a escada', () => {
+    const w = flatWorld();
+    const e = engineer(w, 0);
+    e.bp = BLUEPRINTS.indexOf('ladder');
+    expect(build(w, e)).toBe(false);
+  });
+
+  it('a ponte de tabua cruza o buraco e o soldado passa por cima', () => {
+    const w = flatWorld();
+    const e = engineer(w, 0);
+    // buraco de 30 px e 40 de fundo na frente
+    for (let y = GROUND; y < GROUND + 40; y++) for (let x = 66; x < 96; x++) w.terrain[y * WORLD_W + x] = 0;
+    e.bp = BLUEPRINTS.indexOf('bridge');
+    expect(build(w, e)).toBe(true);
+    const p = w.planks?.[0];
+    expect(p && p.x1 - p.x0 + 1).toBe(30);
+    w.active[0] = e.id;
+    w.fuel = 9999;
+    run(w, 150, { right: true });
+    expect(e.x).toBeGreaterThan(100);
+    expect(e.y).toBe(GROUND - 1);
+  });
+
+  it('a moto vai bem mais longe que o soldado com o mesmo combustivel', () => {
+    const w = flatWorld();
+    const m = make(w, 'moto');
+    if (!m) throw new Error('sem moto');
+    w.active[0] = m.id;
+    const x0 = m.x;
+    run(w, 600, { right: true });
+    const moto = m.x - x0;
+    const w2 = flatWorld();
+    const s = engineer(w2, 0);
+    w2.active[0] = s.id;
+    const x1 = s.x;
+    run(w2, 600, { right: true });
+    expect(moto).toBeGreaterThan((s.x - x1) * 2);
+  });
+
+  it('o canhao e fixo e atira bala reta que explode', () => {
+    const w = flatWorld();
+    const c = make(w, 'cannon');
+    if (!c) throw new Error('sem canhao');
+    w.active[0] = c.id;
+    const x = c.x;
+    run(w, 30, { right: true });
+    expect(c.x).toBe(x);
+    c.aim = 10;
+    w.power = 0.8;
+    fire(w);
+    expect(w.projs.some((p) => p.src.role === 'cannon')).toBe(true);
+    w.fx.booms.length = 0;
+    for (let i = 0; i < 300 && w.fx.booms.length === 0; i++) step(w, emptyInput());
+    expect(w.fx.booms.length).toBeGreaterThan(0);
+  });
+
+  it('cone cai com pouco e castelo de areia aguenta mais', async () => {
+    const { PROPS } = await import('../../src/data/maps');
+    expect(PROPS.cone.hp).toBeLessThan(PROPS.castle.hp);
+    const w = createWorld({ map: 'areia', mode: 'mata', weather: 'sol', kind: 'hot', difficulty: 1, squads: [['rifle'], ['rifle']], seed: 2 });
+    expect(w.props.filter((q) => q.type === 'castle').length).toBeGreaterThan(0);
+  });
+});

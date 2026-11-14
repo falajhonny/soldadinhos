@@ -38,9 +38,10 @@ import {
 import { AI_WEIGHTS } from '../data/difficulty';
 import { BOOMS } from '../data/booms';
 import { DOCTRINE_VALUES } from '../data/doctrines';
-import { BULLETS, aimLimits, FLAMER, MEDKIT, ROLES, ROLE_ORDER } from '../data/roles';
+import { BLUEPRINTS, BULLETS, aimLimits, FLAMER, MEDKIT, ROLES, ROLE_ORDER } from '../data/roles';
 import { PROPS, STRUCTURES } from '../data/maps';
 import { AIR, GRASS, SAND, SCORCH, STEEL, WOOD } from '../data/materials';
+import { onLadder } from './physics';
 import { Rng, clamp } from './rng';
 import { JETPACK, JETPACK_CALL, SHOVEL, SHOVEL_CALL } from '../data/items';
 import { MUD_WALK } from '../data/gadgets';
@@ -114,16 +115,8 @@ import { spawnVest, stepVest } from './vest';
 import { JET_AI_MIN, JET_CALL, addJetPart, jetBlast, jetBusy, jetReady, jetTarget, launchJet, stepJet, tieRope } from './carrier';
 import type { Crate, FrameInput, Unit, World } from './types';
 
-/** Projetos do engenheiro, na ordem em que as setas percorrem. */
-export const BLUEPRINTS = ['sand', 'launcher', 'sub', 'mortar', 'mg', 'hedgehog'] as const;
-export const BLUEPRINT_NAMES: Record<(typeof BLUEPRINTS)[number], string> = {
-  sand: 'SACOS DE AREIA (grátis)',
-  launcher: 'LANÇA-MÍSSIL (1 🔧)',
-  sub: 'SUBMARINO (1 🔧, perto d’água)',
-  mortar: 'MORTEIRO (1 🔧)',
-  mg: 'METRALHADORA (1 🔧)',
-  hedgehog: 'OURIÇO DE AÇO (grátis)',
-};
+/** Projetos do engenheiro (ficam em data/roles; reexportados aqui). */
+export { BLUEPRINTS, BLUEPRINT_NAMES } from '../data/roles';
 
 /** Avanca o mundo um quadro de 1/60 s. */
 export function step(w: World, input: FrameInput): void {
@@ -1111,10 +1104,15 @@ function stepAim(w: World, input: FrameInput): void {
       const mud = muddy(w, u);
       const spd = u.spd;
       if (mud) u.spd = spd * MUD_WALK.spd;
-      const ok = u.grounded && walkStep(w, u, dir);
+      let ok = u.grounded && walkStep(w, u, dir);
       u.spd = spd;
+      // escada encostada na parede: sobe quando nao da para andar
+      if (!ok && !veh && onLadder(w, u) && !bodyHits(w, u.x, u.y - 1, u.hw, u.hh)) {
+        u.y -= 0.8;
+        ok = true;
+      }
       if (ok) {
-        w.fuel -= (veh ? FUEL_PER_VEHICLE_STEP : FUEL_PER_STEP) * (mud ? MUD_WALK.fuel : 1);
+        w.fuel -= (u.role === 'moto' ? MOTO_FUEL : veh ? FUEL_PER_VEHICLE_STEP : FUEL_PER_STEP) * (mud ? MUD_WALK.fuel : 1);
         u.moving = true;
         u.movedThisTurn = true;
         walkFx(w, u, dir);
@@ -1619,6 +1617,9 @@ export function fire(w: World): void {
     case 'rifle':
       w.burst = { uid: u.id, left: BULLETS.rifle.shots, t: 0, gold, jit, sniper: false };
       break;
+    case 'moto':
+      w.burst = { uid: u.id, left: BULLETS.rifle.shots, t: 0, gold, jit, sniper: false };
+      break;
     case 'mg':
       w.burst = { uid: u.id, left: BULLETS.mg.shots, t: 0, gold, jit, sniper: false };
       u.recoil = 2;
@@ -1726,6 +1727,8 @@ export function build(w: World, u: Unit): boolean {
   }
 
   if (what === 'hedgehog') return buildHedgehog(w, u);
+  if (what === 'ladder') return buildLadder(w, u);
+  if (what === 'bridge') return buildBridge(w, u);
 
   if (inv.parts < 1) {
     emit(w, { kind: 'banner', text: 'SEM PEÇAS 🔧 (PEGUE CAIXAS)' });
@@ -1752,7 +1755,7 @@ export function build(w: World, u: Unit): boolean {
     name: ROLES[what].nome,
   });
   v.facing = u.facing;
-  v.aim = what === 'sub' ? 60 : what === 'mortar' ? 62 : what === 'mg' ? 5 : 35;
+  v.aim = what === 'sub' ? 60 : what === 'mortar' ? 62 : what === 'mg' || what === 'moto' ? 5 : what === 'cannon' ? 10 : 35;
   w.units.push(v);
   emit(w, { kind: 'sfx', name: 'clack' });
   emit(w, { kind: 'shake', amount: 2 });
@@ -1763,12 +1766,77 @@ export function build(w: World, u: Unit): boolean {
   return true;
 }
 
-const VEH_LABEL = { launcher: 'UM LANÇA-MÍSSIL', sub: 'UM SUBMARINO', mortar: 'UM MORTEIRO', mg: 'UMA METRALHADORA' } as const;
+/** Combustivel por passo da moto (anda bem mais longe). */
+const MOTO_FUEL = 0.45;
+
+/** Escada encostada na parede da frente: do chao ate o topo da parede (max 40). */
+function buildLadder(w: World, u: Unit): boolean {
+  const y = Math.round(u.y);
+  let wx = -1;
+  for (let k = u.hw + 1; k <= u.hw + 10; k++) {
+    const x = Math.round(u.x + u.facing * k);
+    if (solid(w.terrain, x, y - 4)) {
+      wx = x;
+      break;
+    }
+  }
+  if (wx < 0) {
+    emit(w, { kind: 'banner', text: 'ENCOSTE NUMA PAREDE P/ A ESCADA' });
+    return false;
+  }
+  let top = y - 4;
+  while (top > y - 44 && solid(w.terrain, wx, top)) top--;
+  const h = y - top + 2;
+  if (h > 42) {
+    emit(w, { kind: 'banner', text: 'PAREDE ALTA DEMAIS P/ A ESCADA' });
+    return false;
+  }
+  (w.ladders ??= []).push({ x: wx - u.facing * 3, y, h });
+  emit(w, { kind: 'sfx', name: 'clack' });
+  emit(w, { kind: 'banner', text: 'ESCADA PRONTA! ANDE NA PAREDE P/ SUBIR' });
+  return true;
+}
+
+/** Ponte de tabua: 3 pixels de madeira por cima do buraco da frente (max 48). */
+function buildBridge(w: World, u: Unit): boolean {
+  const y = Math.round(u.y) + 1;
+  let x = Math.round(u.x + u.facing * (u.hw + 1));
+  let k = 0;
+  while (k < 8 && solid(w.terrain, x, y)) {
+    x += u.facing;
+    k++;
+  }
+  if (k >= 8) {
+    emit(w, { kind: 'banner', text: 'VÁ ATÉ A BEIRA DO BURACO P/ A PONTE' });
+    return false;
+  }
+  const start = x;
+  let len = 0;
+  while (len < 48 && x > 1 && x < WORLD_W - 2 && !solid(w.terrain, x, y)) {
+    for (let dy = 0; dy < 3; dy++) {
+      const i = (y + dy) * WORLD_W + x;
+      if (y + dy < WORLD_H && w.terrain[i] === AIR) w.terrain[i] = WOOD;
+    }
+    x += u.facing;
+    len++;
+  }
+  const x0 = Math.min(start, x - u.facing);
+  const x1 = Math.max(start, x - u.facing);
+  (w.planks ??= []).push({ x0, x1, y });
+  markDirty(w, x0 - 1, y - 1, x1 + 1, y + 4);
+  emit(w, { kind: 'sfx', name: 'thud' });
+  emit(w, { kind: 'banner', text: solid(w.terrain, x, y) ? 'PONTE DE TÁBUA PRONTA!' : 'PONTE CURTA: NÃO ALCANÇOU O OUTRO LADO' });
+  return true;
+}
+
+const VEH_LABEL = { launcher: 'UM LANÇA-MÍSSIL', sub: 'UM SUBMARINO', mortar: 'UM MORTEIRO', mg: 'UMA METRALHADORA', moto: 'UMA MOTO', cannon: 'UM CANHÃO' } as const;
 const VEH_READY = {
   launcher: 'LANCA-MISSIL PRONTO! PROTEJA ELE',
   sub: 'SUBMARINO PRONTO!',
   mortar: 'MORTEIRO MONTADO! TIRO EM ARCO',
   mg: 'METRALHADORA MONTADA! ELA VIGIA SOZINHA',
+  moto: 'MOTO PRONTA! VAI LONGE',
+  cannon: 'CANHÃO MONTADO! TIRO RETO E FORTE',
 } as const;
 
 /**

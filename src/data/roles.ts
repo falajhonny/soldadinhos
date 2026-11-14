@@ -17,7 +17,9 @@ export type RoleId =
   | 'launcher'
   | 'sub'
   | 'mortar'
-  | 'mg';
+  | 'mg'
+  | 'moto'
+  | 'cannon';
 
 export type ProjectileType =
   | 'grenade'
@@ -183,6 +185,34 @@ export const ROLES: Readonly<Record<RoleId, RoleDef>> = {
     hh: 9,
     info: 'Fixo no chão. Segure A: granada em arco ALTO que cai por cima das trincheiras. Só mira para o alto.',
   },
+  moto: {
+    nome: 'Moto',
+    icon: '🏍',
+    arma: 'Pistola',
+    charge: false,
+    vehicle: true,
+    hp: 40,
+    hw: 9,
+    hh: 12,
+    spd: 1.2,
+    step: 3,
+    info: 'Veículo rápido: anda quase 3 vezes mais longe com o mesmo combustível. A: rajada de 3 tiros. Bala fura o pneu!',
+  },
+  cannon: {
+    nome: 'Canhão',
+    icon: '💥',
+    arma: 'Canhão',
+    charge: true,
+    vehicle: true,
+    fixed: true,
+    proj: 'tshell',
+    boom: 'cannon',
+    speed: 8,
+    hp: 55,
+    hw: 9,
+    hh: 8,
+    info: 'Fixo no chão. Segure A: bala de canhão rápida e reta (−10° a 35°). Bom para furar trincheira de longe.',
+  },
   mg: {
     nome: 'Metralhadora',
     icon: '🔩',
@@ -203,8 +233,25 @@ export function aimLimits(role: RoleId): [number, number] {
   if (role === 'launcher') return [5, 80];
   if (role === 'mortar') return [40, 88];
   if (role === 'mg') return [-25, 45];
+  if (role === 'cannon') return [-10, 35];
   return [-85, 85];
 }
+
+/** Projetos do engenheiro, na ordem em que as setas percorrem. */
+export const BLUEPRINTS = ['sand', 'launcher', 'sub', 'mortar', 'mg', 'hedgehog', 'ladder', 'bridge', 'moto', 'cannon'] as const;
+export type Blueprint = (typeof BLUEPRINTS)[number];
+export const BLUEPRINT_NAMES: Record<Blueprint, string> = {
+  sand: 'SACOS DE AREIA (grátis)',
+  launcher: 'LANÇA-MÍSSIL (1 🔧)',
+  sub: 'SUBMARINO (1 🔧, perto d’água)',
+  mortar: 'MORTEIRO (1 🔧)',
+  mg: 'METRALHADORA (1 🔧)',
+  hedgehog: 'OURIÇO DE AÇO (grátis)',
+  ladder: 'ESCADA (grátis, encoste na parede)',
+  bridge: 'PONTE DE TÁBUA (grátis, na beira do buraco)',
+  moto: 'MOTO (1 🔧)',
+  cannon: 'CANHÃO (1 🔧)',
+};
 
 /** Ordem de apresentacao das funcoes de soldado na escolha de esquadrao. */
 export const ROLE_ORDER: readonly RoleId[] = [
@@ -257,7 +304,9 @@ export const NAMES: readonly Readonly<Record<RoleId, string>>[] = [
     'launcher': 'Lança-míssil',
     'sub': 'Submarino',
     'mortar': 'Morteiro',
-    'mg': 'Metralhadora'
+    'mg': 'Metralhadora',
+    'moto': 'Moto',
+    'cannon': 'Canhão'
   },
   {
     'rifle': 'Sgt. Duna',
@@ -271,7 +320,9 @@ export const NAMES: readonly Readonly<Record<RoleId, string>>[] = [
     'launcher': 'Lança-míssil',
     'sub': 'Submarino',
     'mortar': 'Morteiro',
-    'mg': 'Metralhadora'
+    'mg': 'Metralhadora',
+    'moto': 'Moto',
+    'cannon': 'Canhão'
   }
 ];
 

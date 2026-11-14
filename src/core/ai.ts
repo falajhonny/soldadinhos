@@ -10,7 +10,7 @@ import { AI_WEIGHTS, DIFFICULTIES } from '../data/difficulty';
 import { G, JUMP_VX, JUMP_VY, WORLD_W } from '../data/constants';
 import { MISSION, TERRITORY } from '../data/gadgets';
 import { BOOMS, type BoomId } from '../data/booms';
-import { BULLETS, aimLimits, FLAMER, MEDKIT, ROLES } from '../data/roles';
+import { BLUEPRINTS, BULLETS, aimLimits, FLAMER, MEDKIT, ROLES } from '../data/roles';
 import { STRUCTURES } from '../data/maps';
 import { Rng, clamp } from './rng';
 import { solid, waterY } from './terrain';
@@ -638,14 +638,15 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
       const near = foes.reduce((a, b) => (Math.abs(a.x - u.x) < Math.abs(b.x - u.x) ? a : b));
       const toFoe: 1 | -1 = near.x > u.x ? 1 : -1;
       // morteiro e metralhadora: um de cada vivo por time
-      for (const [bp, role, score] of [[3, 'mortar', 22], [4, 'mg', 18]] as const) {
+      for (const [role, score] of [['mortar', 22], ['cannon', 20], ['mg', 18], ['moto', 10]] as const) {
+        const bp = BLUEPRINTS.indexOf(role);
         if (w.teams[team].inv.parts > 0 && !w.units.some((o) => o.alive && o.team === team && o.role === role)) {
           consider({ uid: u.id, kind: 'build', dir: 0, dist: 0, facing: toFoe, aim: u.aim, power: 0, bp }, score);
         }
       }
       // ourico de aco: vale quando o inimigo anda de tanque
       if (foes.some((f) => f.inTank >= 0)) {
-        consider({ uid: u.id, kind: 'build', dir: 0, dist: 0, facing: toFoe, aim: u.aim, power: 0, bp: 5 }, 12);
+        consider({ uid: u.id, kind: 'build', dir: 0, dist: 0, facing: toFoe, aim: u.aim, power: 0, bp: BLUEPRINTS.indexOf('hedgehog') }, 12);
       }
       consider(
         {
@@ -691,7 +692,7 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
       const gu = ghostUnit(u, pos);
       const movePenalty = pos.d * AI_WEIGHTS.movePerPx;
 
-      if (u.role === 'rifle' || u.role === 'sniper' || u.role === 'mg') {
+      if (u.role === 'rifle' || u.role === 'sniper' || u.role === 'mg' || u.role === 'moto') {
         const b = u.role === 'sniper' ? BULLETS.sniper : u.role === 'mg' ? BULLETS.mg : BULLETS.rifle;
         const totalDmg = b.dmg * b.shots;
         const [alo, ahi] = aimLimits(u.role);
@@ -740,7 +741,7 @@ function* planSearch(w: World, team: TeamId): Generator<void, AiPlan | null, voi
         continue;
       }
 
-      if (['grenade', 'bazooka', 'medic', 'launcher', 'sub', 'mortar'].includes(u.role)) {
+      if (['grenade', 'bazooka', 'medic', 'launcher', 'sub', 'mortar', 'cannon'].includes(u.role)) {
         const def = ROLES[u.role];
         if (!def.proj) continue;
         const step = pos.d === 0 ? 5 : 10;
