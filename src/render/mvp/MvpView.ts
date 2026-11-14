@@ -22,7 +22,7 @@ import { drawBoss } from '../bossArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
 import { SCALE, spritePixels, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
-import { DECOR, addSfx, drawLandDust, drawLadder, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawCombo, drawCrosshair, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
+import { DECOR, addSfx, drawLandDust, drawLadder, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawAimReticle, drawCombo, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
 import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
@@ -1233,7 +1233,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     const act = activeUnit() === u && (game.phase === 'aim' || game.phase === 'intro');
     if (act) {
       const b = Math.round(Math.sin(frameN / 8) * 2); if (!drawArrow(ctx, X, Y - 26 + b)) { ctx.fillStyle = '#ff3030'; ctx.fillRect(X - 2, Y - 30 + b, 5, 1); ctx.fillRect(X - 1, Y - 29 + b, 3, 1); ctx.fillRect(X, Y - 28 + b, 1, 1); }
-      if (u.role !== 'radio' && u.role !== 'engineer' && !game.fired && !game.paraMode) { const wob = game.shaken ? Math.sin(frameN * 0.3) * 4 : 0; const m = muzzle(u, u.facing, u.aim + wob, 24); const c1 = Math.round(m.x - cx), c2 = Math.round(m.y - cy) - hop; if (!drawCrosshair(ctx, c1, c2)) { ctx.fillStyle = '#ff2020'; ctx.fillRect(c1 - 2, c2, 2, 1); ctx.fillRect(c1 + 1, c2, 2, 1); ctx.fillRect(c1, c2 - 2, 1, 2); ctx.fillRect(c1, c2 + 1, 1, 2); } }
+      if (u.role !== 'radio' && u.role !== 'engineer' && !game.fired && !game.paraMode) { const wob = game.shaken ? Math.sin(frameN * 0.3) * 4 : 0; const m = muzzle(u, u.facing, u.aim + wob, 24); const c1 = Math.round(m.x - cx), c2 = Math.round(m.y - cy) - hop; const m0 = muzzle(u, u.facing, u.aim + wob, 8); drawAimReticle(ctx, c1, c2, frameN, m0.x - cx, m0.y - cy - hop); }
       if (u.role === 'sniper' && !game.fired && !isCPU(game.cur)) {
         const m = muzzle(u, u.facing, u.aim, 16); const h = raycast(m.x, m.y, m.dx, m.dy, 430, u.id); ctx.fillStyle = 'rgba(255,40,40,.7)'; const L = Math.hypot(h.x - m.x, h.y - m.y);
         for (let t = 0; t < L; t += 3) ctx.fillRect(Math.round(m.x + m.dx * t - cx), Math.round(m.y + m.dy * t - cy), 1, 1); ctx.fillStyle = '#ff2020'; ctx.fillRect(Math.round(h.x - cx) - 1, Math.round(h.y - cy) - 1, 2, 2);
@@ -1259,7 +1259,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   function drawTankHUD(cx, cy) {
     const u = activeUnit(); if (!u || !u.inTank || game.fired || game.phase !== 'aim') return; const t = u.inTank; const m = tankMuzzle(t); const X = Math.round(t.x - cx), Y = Math.round(t.y - cy);
     const c1 = Math.round(m.x + m.dx * 18 - cx), c2 = Math.round(m.y + m.dy * 18 - cy); ctx.fillStyle = '#ff2020';
-    if (!drawCrosshair(ctx, c1, c2)) { ctx.fillRect(c1 - 2, c2, 2, 1); ctx.fillRect(c1 + 1, c2, 2, 1); ctx.fillRect(c1, c2 - 2, 1, 2); ctx.fillRect(c1, c2 + 1, 1, 2); }
+    drawAimReticle(ctx, c1, c2, frameN, m.x - cx, m.y - cy);
     const b = Math.round(Math.sin(frameN / 8) * 2); if (!drawArrow(ctx, X, Y - 34 + b)) { ctx.fillStyle = '#ff2020'; ctx.fillRect(X - 2, Y - 38 + b, 5, 1); ctx.fillRect(X - 1, Y - 37 + b, 3, 1); ctx.fillRect(X, Y - 36 + b, 1, 1); }
     if (game.charging) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 44, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 43, 1, 2); } }
     if (!isCPU(game.cur)) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X - 8, Y + 3, 17, 2); ctx.fillStyle = '#60c0ff'; ctx.fillRect(X - 8, Y + 3, Math.round(17 * Math.min(1, game.fuel / FUEL)), 2); }

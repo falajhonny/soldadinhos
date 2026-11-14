@@ -191,6 +191,60 @@ export function drawCrosshair(g: CanvasRenderingContext2D, X: number, Y: number)
   return mid(g, 'crosshair', X + 0.5, Y + 0.5, 0.5);
 }
 
+/**
+ * Mira de alto contraste: anel branco com contorno preto, quatro tracos
+ * vermelhos e ponto no meio, pulsando devagar. Com (ox, oy), puxa uma linha
+ * pontilhada da boca da arma ate a mira. Aparece em qualquer fundo.
+ */
+export function drawAimReticle(g: CanvasRenderingContext2D, X: number, Y: number, frameN: number, ox?: number, oy?: number): void {
+  const cx = X + 0.5;
+  const cy = Y + 0.5;
+  g.save();
+  // linha da arma ate a mira
+  if (ox !== undefined && oy !== undefined) {
+    const dx = cx - ox;
+    const dy = cy - oy;
+    const L = Math.hypot(dx, dy);
+    for (let t = 5; t < L - 7; t += 3) {
+      const px = ox + (dx * t) / L;
+      const py = oy + (dy * t) / L;
+      g.fillStyle = 'rgba(0,0,0,.7)';
+      g.fillRect(px - 1, py - 1, 2, 2);
+      g.fillStyle = '#fff';
+      g.fillRect(px - 0.5, py - 0.5, 1, 1);
+    }
+  }
+  const r = 6 + Math.sin(frameN * 0.12) * 0.6;
+  const ring = (w: number, col: string): void => {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.stroke();
+  };
+  const ticks = (w: number, col: string): void => {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      g.moveTo(cx + ux * (r - 2.5), cy + uy * (r - 2.5));
+      g.lineTo(cx + ux * (r + 3), cy + uy * (r + 3));
+    }
+    g.stroke();
+  };
+  ring(3, 'rgba(0,0,0,.75)');
+  ticks(3, 'rgba(0,0,0,.85)');
+  ring(1.2, '#ffffff');
+  ticks(1.4, '#ff3030');
+  // ponto do meio
+  g.fillStyle = '#000';
+  g.fillRect(cx - 1.5, cy - 1.5, 3, 3);
+  g.fillStyle = '#ff3030';
+  g.fillRect(cx - 0.75, cy - 0.75, 1.5, 1.5);
+  g.restore();
+  drawCrosshair(g, X, Y);
+}
+
 /** Setinha sobre a unidade da vez. */
 export function drawArrow(g: CanvasRenderingContext2D, X: number, Y: number): boolean {
   if (!spritesReady()) return false;
