@@ -34,11 +34,46 @@ export type SfxName =
   | 'winJingle'
   | 'loseJingle';
 
+/** iPhone ou iPad (o iPad novo se diz Mac, mas tem toque). */
+const IS_IOS =
+  typeof navigator !== 'undefined' &&
+  (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+let silentUrl: string | null = null;
+/** WAV de 0,5 s de silencio (8 kHz, 8 bits), criado uma vez. */
+function silentWav(): string {
+  if (silentUrl) return silentUrl;
+  const n = 4000;
+  const b = new DataView(new ArrayBuffer(44 + n));
+  const str = (o: number, s: string): void => {
+    for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i));
+  };
+  str(0, 'RIFF');
+  b.setUint32(4, 36 + n, true);
+  str(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true);
+  b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true);
+  b.setUint32(28, 8000, true);
+  b.setUint16(32, 1, true);
+  b.setUint16(34, 8, true);
+  str(36, 'data');
+  b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  silentUrl = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }));
+  return silentUrl;
+}
+
 export class Audio {
   private ctx: AudioContext | null = null;
   private noiseBuf: AudioBuffer | null = null;
   /** Saida mestre: compressor que segura os estrondos graves sem estourar. */
   private out: AudioNode | null = null;
+  /** <audio> mudo que segura a sessao de audio do iPhone como midia. */
+  private keep: HTMLAudioElement | null = null;
+  /** Interruptor escondido que dispara o toque de vibracao do iPhone (iOS 18+). */
+  private haptic: HTMLLabelElement | null = null;
   /** Som ligado. */
   sound = true;
   /** Musica ligada. */
@@ -91,6 +126,36 @@ export class Audio {
     } catch {
       this.ctx = null;
     }
+    this.keepAlive();
+  }
+
+  /**
+   * iPhone: o WebAudio obedece a chave de silencioso e, quando a musica gravada
+   * (<audio>) para — ao entrar numa partida com trilha sintetizada —, a sessao
+   * de audio volta a "ambiente" e os efeitos somem. Um <audio> mudo em loop
+   * mantem a sessao como midia enquanto o jogo esta aberto. So no iOS: no
+   * Android ele abriria o controle de midia na barra de notificacoes.
+   */
+  private keepAlive(): void {
+    if (!IS_IOS || (!this.sound && !this.music) || document.hidden) return;
+    try {
+      if (!this.keep) {
+        const el = new window.Audio(silentWav());
+        el.loop = true;
+        el.setAttribute('playsinline', '');
+        el.setAttribute('x-webkit-airplay', 'deny');
+        this.keep = el;
+      }
+      if (this.keep.paused) void this.keep.play().catch(() => undefined);
+    } catch {
+      // sem <audio>: segue so com o WebAudio
+    }
+  }
+
+  /** Pagina escondida: pausa o <audio> mudo; visivel: volta no proximo gesto. */
+  hidden(yes: boolean): void {
+    if (yes) this.keep?.pause();
+    else this.unlock();
   }
 
   /** Contexto, para o sequenciador de musica. */
@@ -295,16 +360,44 @@ export class Audio {
     }
   }
 
-  /** Vibracao do aparelho. Android responde; iOS precisa do plugin Haptics. */
+  /**
+   * Vibracao do aparelho. Android: navigator.vibrate. iPhone (o Safari nao tem
+   * vibrate): toques curtos do interruptor nativo, que o iOS 18+ acompanha com
+   * um toque do motor; mais toques quanto maior o estrondo.
+   */
   vibrate(ms: number): void {
     if (!this.vibration) return;
     try {
-      if (typeof navigator.vibrate !== 'function') return;
-      const d = Math.min(220, Math.round(ms));
-      // estrondo grande: pancada, respiro e o eco do chao tremendo
-      navigator.vibrate(d >= 90 ? [d, 40, Math.round(d * 0.45), 30, Math.round(d * 0.2)] : d);
+      // abaixo de ~40 ms muitos celulares nem ligam o motor
+      const d = Math.max(40, Math.min(220, Math.round(ms)));
+      if (typeof navigator.vibrate === 'function') {
+        // estrondo grande: pancada, respiro e o eco do chao tremendo
+        navigator.vibrate(d >= 90 ? [d, 40, Math.round(d * 0.45), 30, Math.round(d * 0.2)] : d);
+        return;
+      }
+      if (!IS_IOS) return;
+      const taps = d >= 150 ? 3 : d >= 90 ? 2 : 1;
+      for (let i = 0; i < taps; i++) {
+        if (i === 0) this.iosTap();
+        else window.setTimeout(() => this.iosTap(), i * 70);
+      }
     } catch {
       // sem vibracao, segue o jogo
     }
+  }
+
+  private iosTap(): void {
+    if (!this.haptic) {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.setAttribute('switch', '');
+      label.appendChild(input);
+      label.setAttribute('aria-hidden', 'true');
+      label.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;';
+      document.body.appendChild(label);
+      this.haptic = label;
+    }
+    this.haptic.click();
   }
 }

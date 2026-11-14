@@ -214,6 +214,20 @@ nomes de cada folha ficam em `art/sheets.json`.
 - O teste `tests/render/sprites.test.ts` falha se algum quadro do atlas não for usado pelo desenho.
 - Enquanto o atlas não carrega (e nos testes), vale o desenho antigo, feito por código.
 
+### Criança, mãos e interface (`src/render/kidArt.ts`)
+
+| Folha | Onde entra |
+| --- | --- |
+| `crianca-rosto.jpg` | Rosto atrás da cerca. As órbitas e as sobrancelhas da folha são apagadas no recorte; olhos e boca vêm da folha de expressões. Fica menor e puxado para o azul do céu, como na referência `art/ref/quintal-referencia.jpg`. |
+| `crianca-expressoes.jpg` | 8 pares de olhos e 8 bocas, montados por humor: parado (olha para onde vai o tiro, pisca, às vezes mostra a língua), feliz, gargalhada no fim, espanto, tenso, triste e assobiando na marcha da arrumação. |
+| `maos.jpg` | Pegando o soldadinho (o soldadinho verde da folha é apagado: a mão segura a unidade de verdade), aberta, esguicho da enchente e joinha. A manga da folha é curta, então cada mão ganha uma manga listrada feita por código: sai do punho na direção do braço, dobra o cotovelo e sobe reta até fora da tela. Vindo da esquerda, a mão espelha. |
+| `interface2.jpg` | Barra de força e moldura do minimapa (no atlas). Caixa de diálogo, cartões, caixa escura, barra de vida, medidor e seta do vento, seta vermelha, relógio e faixa de anúncio viram PNGs em `public/ui/` e entram como `border-image` no CSS. |
+
+O pipeline ganhou opções por folha: `boxes` com `notrim` (o quadro guarda o tamanho da caixa, para o
+encaixe ficar conhecido), `key` (cor de fundo extra, como a pele atrás dos olhos), `recolor` (pinta
+uma região antes do recorte; `'h'` mistura as cores dos lados), `erase` (apaga uma região) e
+`out: 'ui'` (grava PNGs avulsos em vez de pôr no atlas).
+
 Para trocar um desenho, edite a folha em `art/sheets/`, rode `npm run sprites` e confira com
 `node scripts/sprites.mjs --debug <pasta>`, que grava uma prancha de cada folha com o recorte.
 

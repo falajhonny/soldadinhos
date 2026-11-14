@@ -135,6 +135,53 @@ export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number,
   return true;
 }
 
+/**
+ * Copia o quadro em pixels do atlas (sem a escala do palco) para outro canvas,
+ * com o canto de cima em (dx, dy). Para compor desenhos maiores (rosto, braco).
+ */
+export function blitFrame(g: CanvasRenderingContext2D, name: string, dx: number, dy: number, o: { sx?: number; sy?: number; sw?: number; sh?: number } = {}): boolean {
+  const f = FRAMES[name];
+  const sh = sheets?.[0];
+  if (!f || !sh) return false;
+  const [x = 0, y = 0, w = 0, h = 0] = f;
+  const sx = o.sx ?? 0;
+  const sy = o.sy ?? 0;
+  const sw = Math.min(o.sw ?? w, w - sx);
+  const shh = Math.min(o.sh ?? h, h - sy);
+  if (sw <= 0 || shh <= 0) return false;
+  g.drawImage(sh, x + sx, y + sy, sw, shh, dx + sx, dy + sy, sw, shh);
+  return true;
+}
+
+/**
+ * Moldura esticada em nove partes: os cantos (b pixels do atlas) ficam do
+ * tamanho do desenho e as bordas esticam ate (w x h) do jogo. Sem o miolo.
+ */
+export function drawNineSlice(g: CanvasRenderingContext2D, name: string, x: number, y: number, w: number, h: number, b: number): boolean {
+  const f = FRAMES[name];
+  const sh = sheets?.[0];
+  if (!f || !sh) return false;
+  const [fx = 0, fy = 0, fw = 0, fh = 0] = f;
+  const e = b / SCALE;
+  const cols: [number, number, number, number][] = [
+    [0, b, x, e],
+    [b, fw - 2 * b, x + e, w - 2 * e],
+    [fw - b, b, x + w - e, e],
+  ];
+  const rows: [number, number, number, number][] = [
+    [0, b, y, e],
+    [b, fh - 2 * b, y + e, h - 2 * e],
+    [fh - b, b, y + h - e, e],
+  ];
+  rows.forEach(([sy, shh, dy, dh], r) => {
+    cols.forEach(([sx, sw, dx, dw], c) => {
+      if (r === 1 && c === 1) return;
+      if (sw > 0 && shh > 0 && dw > 0 && dh > 0) g.drawImage(sh, fx + sx, fy + sy, sw, shh, dx, dy, dw, dh);
+    });
+  });
+  return true;
+}
+
 const pixCache = new Map<string, { w: number; h: number; d: Uint8ClampedArray }>();
 
 /** Pixels crus de um quadro (texturas do chao). null se o atlas nao carregou. */

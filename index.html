@@ -1060,6 +1060,126 @@
         grid-template-columns: repeat(auto-fill, minmax(56px, 72px));
         justify-content: center;
       }
+
+      /* ---------- pecas desenhadas (art/sheets/interface2.jpg -> public/ui) ----------
+         So a borda vem do desenho (border-image sem o miolo): o miolo da folha tem
+         as linhas da grade. O fundo de cada caixa continua sendo a cor do CSS. */
+      .frbox,
+      #dialog,
+      .card,
+      .hpb,
+      #wind,
+      #modeTag,
+      #banner {
+        image-rendering: pixelated;
+      }
+      .frbox {
+        border: 8px solid transparent;
+        border-image: url(./ui/ui-dialog.png) 8 / 8px stretch;
+        border-radius: 0;
+        box-shadow: none;
+        background: #f8f8f8 padding-box;
+      }
+      #dialog .arrow,
+      .card.sel::after {
+        content: '';
+        width: 8px;
+        height: 8px;
+        background: url(./ui/ui-arrow.png) center / contain no-repeat;
+        image-rendering: pixelated;
+      }
+      #dialog .arrow {
+        display: block;
+        font-size: 0;
+      }
+      .card {
+        border: 3px solid transparent;
+        border-top-width: 6px;
+        border-image: url(./ui/ui-card.png) 10 3 3 3 / 6px 3px 3px 3px stretch;
+        border-radius: 0;
+        box-shadow: none;
+        background: #eee9d2 padding-box;
+      }
+      .card.tanc {
+        background: #efe3c8 padding-box;
+      }
+      .card.sel {
+        border: 4px solid transparent;
+        border-top-width: 7px;
+        border-image: url(./ui/ui-card-sel.png) 12 5 5 5 / 7px 4px 4px 4px stretch;
+        background: #f6f0c8 padding-box;
+        box-shadow: none;
+      }
+      .card.sel::after {
+        top: -13px;
+        font-size: 0;
+      }
+      [data-layout='desktop'] .card {
+        background: rgba(238, 233, 210, 0.95) padding-box;
+      }
+      .hpb {
+        height: 7px;
+        padding: 0;
+        border: 2px solid transparent;
+        border-image: url(./ui/ui-hp.png) 3 / 2px stretch;
+        border-radius: 0;
+        background: #262c3c padding-box;
+      }
+      .hpb i {
+        border-radius: 0;
+        background: #45c04a;
+        box-shadow: inset 0 1px rgba(255, 255, 255, 0.4);
+      }
+      .hpb i.y {
+        background: #f2c230;
+      }
+      .hpb i.r {
+        background: #e23a2a;
+      }
+      #wind,
+      #modeTag {
+        border: 4px solid transparent;
+        border-image: url(./ui/ui-dark.png) 5 / 4px stretch;
+        border-radius: 0;
+        background: #1b1b38 padding-box;
+      }
+      .wm {
+        width: 60px;
+        height: 12px;
+        border: 0;
+        background: url(./ui/ui-wind.png) center / 100% 100% no-repeat;
+        image-rendering: pixelated;
+      }
+      .wm::after {
+        display: none;
+      }
+      .wm i {
+        top: 3px;
+        bottom: 3px;
+        background: url(./ui/ui-wind-arrow.png) left center / auto 100% repeat-x;
+        image-rendering: pixelated;
+      }
+      /* vento para a esquerda: as setas viram no lugar */
+      #windL {
+        transform: scaleX(-1);
+      }
+      #timer {
+        padding-left: 20px;
+        background: #f8f8f8 url(./ui/ui-clock.png) 4px center / 13px auto no-repeat;
+        image-rendering: pixelated;
+      }
+      #banner {
+        border: 6px solid transparent;
+        border-image: url(./ui/ui-banner.png) 6 fill / 6px stretch;
+        padding: 3px 10px;
+      }
+      #kid {
+        border-color: #1e2748;
+        border-radius: 5px;
+      }
+      #kid::after {
+        border-top-color: #1e2748;
+      }
     </style>
   </head>
   <body>

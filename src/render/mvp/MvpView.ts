@@ -19,8 +19,9 @@ import { colorFor as coreColorFor } from '../../core/colors';
 import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
+import { drawHandArt, drawKidFaceArt } from '../kidArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
-import { SCALE, spritePixels, spritesReady } from '../sprites';
+import { SCALE, drawNineSlice, drawSprite, spritePixels, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
 import { DECOR, addSfx, drawLandDust, drawLadder, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawAimReticle, drawCombo, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
 import { JETPACK, SHOVEL } from '../../data/items';
@@ -426,11 +427,13 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   let kidT = 0;
   function kidSay(t) { kidEl.textContent = t; kidEl.style.display = 'block'; kidEl.classList.remove('pop'); void kidEl.offsetWidth; kidEl.classList.add('pop'); kidT = 80; }
-  function drawHand(cx, cy) { const S = game.setup; if (!S) return; drawHandAt(Math.round(S.hx - cx), Math.round(S.hy - cy), S.open, S.hx); }
+  function drawHand(cx, cy) { const S = game.setup; if (!S) return; drawHandAt(Math.round(S.hx - cx), Math.round(S.hy - cy), S.open, S.hx, false, S.side < 0); }
   function ell(cx, cy, rx, ry, col) { ctx.fillStyle = col; for (let dy = -ry; dy <= ry; dy++) { const wd = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry)))); ctx.fillRect(Math.round(cx - wd), Math.round(cy + dy), 2 * wd + 1, 1); } }
-  function drawHandAt(px, py, o, wx, hose) {
+  function drawHandAt(px, py, o, wx, hose, flip) {
     const SK = '#f6c9a2', SH = '#dea17a', SD = '#c4825e', OL = '#6a3e26', NL = '#fde6d6', HL = '#ffe2c8';
     if (wx != null) { const gy = surfaceAt(clamp(Math.round(wx), 0, W - 1)) - cam.y; const dist = gy - py; if (dist > 0 && dist < 120) { ctx.globalAlpha = 0.28 * (1 - dist / 120); ell(px + 4, gy, 14 - dist * 0.06, 3, '#000'); ctx.globalAlpha = 1; } }
+    // mao desenhada (folha maos.jpg): a manga sobe ate fora da tela
+    if (hose ? drawHandArt(ctx, 'hose', px - 1, py + 6, { hoseTo: VH + 2 }) : drawHandArt(ctx, o > 0.5 ? 'open' : 'grab', px, py - 4, { flip: !!flip })) return;
     const cap = (cx, y0, y1, r, f) => {
       disk(cx, y0, r + 1, OL); disk(cx, y1, r + 1, OL); ctx.fillStyle = OL; ctx.fillRect(cx - r - 1, y0, 2 * r + 3, y1 - y0); disk(cx, y0, r, f); disk(cx, y1, r, f); ctx.fillStyle = f; ctx.fillRect(cx - r, y0, 2 * r + 1, y1 - y0);
       ctx.fillStyle = SH; ctx.fillRect(cx + r - 1, y0, 1, y1 - y0 + 1); ctx.fillStyle = HL; ctx.fillRect(cx - r + 1, y0, 1, Math.round((y1 - y0) * 0.6));
@@ -476,6 +479,15 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawWord(d.nome, X, Y - 1, '#ffe8a0');
   }
   let handFx = null;
+  // joinha da crianca: a mao desce do alto, segura e sobe (so com o atlas)
+  let thumbFx = null;
+  function drawThumb() {
+    const F = thumbFx; if (!F) return; F.t++;
+    const k = F.t < 18 ? ease(F.t / 18) : F.t < 78 ? 1 : 1 - ease(Math.min(1, (F.t - 78) / 18));
+    const y = Math.round(-30 + k * 74 + (F.t >= 18 && F.t < 78 ? Math.sin(F.t * 0.3) * 1.5 : 0));
+    drawHandArt(ctx, 'thumb', Math.round(F.x), y, { flip: F.x > VW / 2 });
+    if (F.t >= 96) thumbFx = null;
+  }
   function startWinFx(uid, cb) {
     const u = units[uid]; if (!u) { cb(); return; }
     handFx = { type: 'win', u, t: 0, cb, hx: u.x, hy: cam.y - 60 };
@@ -518,10 +530,12 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   function tint(hex, k) { const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return `rgb(${Math.round(r + (SKYT[0] - r) * k)},${Math.round(g + (SKYT[1] - g) * k)},${Math.round(b + (SKYT[2] - b) * k)})`; }
   const KF = {};
   [['skin', '#f2c6a0'], ['skinS', '#dca27c'], ['hair', '#4a2610'], ['hairL', '#7a4a24'], ['white', '#ffffff'], ['iris', '#4a3020'], ['dark', '#2a1a12'], ['blush', '#f08a8a'], ['mouth', '#a03a3a'], ['tongue', '#e06a6a'], ['brow', '#4a2e1a'], ['shirt', '#e04848'], ['shirtW', '#f8f0e0']].forEach(([k, v]) => (KF[k] = tint(v, 0.3)));
-  let kidState = { mood: 'idle', t: 0, lx: 0, ly: 0, blink: 0 };
+  let kidState = { mood: 'idle', t: 0, lx: 0, ly: 0, blink: 0, tongue: 0 };
   function kidMood(m, t) { if (m === 'tense' && kidState.t > 0 && kidState.mood !== 'tense') return; kidState.mood = m; kidState.t = t; }
   function drawKidFace(cx, cy) {
     const fy = Math.round(92 - cy * 0.5); const X = Math.round(VW / 2 + ((W / 2) - (cam.x + VW / 2)) * 0.12), Y = fy - 36; const K = kidState; const m = K.t > 0 ? K.mood : 'idle';
+    // rosto desenhado (folhas crianca-rosto e crianca-expressoes)
+    if (drawKidFaceArt(ctx, X, Y, { mood: m, blink: K.blink > 0, lx: K.lx, laugh: !!(handFx && handFx.type === 'win'), tongue: K.tongue > 0, blow: !!(game.setup && game.setup.stage === 'hop') })) { drawKidClap(X, Y); return; }
     for (let y = Y + 48; y < Y + 100; y++) { const wd = Math.round(70 + (y - Y - 40) * 1.2); ctx.fillStyle = (Math.floor((y - Y) / 6) % 2) ? KF.shirt : KF.shirtW; ctx.fillRect(X - wd, y, 2 * wd, 1); }
     ell(X - 60, Y + 4, 10, 13, KF.skinS); ell(X + 60, Y + 4, 10, 13, KF.skinS); ell(X - 60, Y + 4, 6, 8, KF.skin); ell(X + 60, Y + 4, 6, 8, KF.skin);
     ell(X, Y + 2, 58, 56, KF.skinS); ell(X - 3, Y, 55, 53, KF.skin);
@@ -581,6 +595,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     } else { ctx.fillStyle = '#f4f4ff'; ctx.fillRect(0, fy - 4, VW, 8); ctx.fillStyle = '#5a7ad0'; ctx.fillRect(0, fy + 4, VW, VH); ctx.fillStyle = '#7a9ae8'; for (let x = Math.floor(fx2 % 16) - 16; x < VW; x += 16) ctx.fillRect(x, fy + 4, 8, VH); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, fy - 4, VW, 1); }
   }
   function drawKidFingers(cx, cy) {
+    // o rosto desenhado (como a referencia) nao segura a cerca
+    if (spritesReady()) return;
     const fy = Math.round(92 - cy * 0.5); const X = Math.round(VW / 2 + ((W / 2) - (cam.x + VW / 2)) * 0.12);
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const fx2 = X + s * (46 + i * 7), h = i === 0 ? 7 : 10; ctx.fillStyle = KF.skinS; ctx.fillRect(fx2 - 3, fy - h + 4, 7, h + 2); ctx.fillStyle = KF.skin; ctx.fillRect(fx2 - 2, fy - h + 4, 5, h); ctx.fillStyle = tint('#fbe2d0', 0.32); ctx.fillRect(fx2 - 1, fy - h + 5, 3, 2); }
   }
@@ -642,6 +658,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (boss && boss.id === 'irmao') drawBigHand(cx, cy);
     drawHand(cx, cy);
     drawHandFx(cx, cy);
+    drawThumb();
     drawTargeting(cx, cy);
     drawPreview(cx, cy);
     for (const p of projs) {
@@ -1252,16 +1269,25 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
         }
       }
       // barra de forca do disparo (segurando A)
-      if (game.charging && ROLES[u.role].charge) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 37, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 36, 1, 2); } }
+      if (game.charging && ROLES[u.role].charge && !drawPowBar(X, Y - 39)) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 37, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 36, 1, 2); } }
       if (!isCPU(game.cur) && !game.fired) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X - 8, Y + 3, 17, 2); ctx.fillStyle = '#60c0ff'; ctx.fillRect(X - 8, Y + 3, Math.round(17 * Math.min(1, game.fuel / FUEL)), 2); if (game.fuel > FUEL) { ctx.fillStyle = '#ffe040'; ctx.fillRect(X - 8, Y + 5, Math.round(17 * (game.fuel - FUEL) / FUEL), 1); drawHeart(ctx, X + 13, Y + 4, frameN); } }
     }
+  }
+  // barra de forca desenhada (folha interface2): a rampa acende ate a forca atual
+  function drawPowBar(X, Y) {
+    if (!spritesReady()) return false;
+    const pw = 23, x0 = X - 11;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x0 - 1, Y - 1, pw + 2, 8);
+    ctx.save(); ctx.globalAlpha = 0.3; drawSprite(ctx, 'pow-bar', x0, Y, { ax: 0, ay: 0 }); ctx.restore();
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, Y - 1, Math.max(0.5, pw * game.power), 8); ctx.clip(); drawSprite(ctx, 'pow-bar', x0, Y, { ax: 0, ay: 0 }); ctx.restore();
+    return true;
   }
   function drawTankHUD(cx, cy) {
     const u = activeUnit(); if (!u || !u.inTank || game.fired || game.phase !== 'aim') return; const t = u.inTank; const m = tankMuzzle(t); const X = Math.round(t.x - cx), Y = Math.round(t.y - cy);
     const c1 = Math.round(m.x + m.dx * 18 - cx), c2 = Math.round(m.y + m.dy * 18 - cy); ctx.fillStyle = '#ff2020';
     drawAimReticle(ctx, c1, c2, frameN, m.x - cx, m.y - cy);
     const b = Math.round(Math.sin(frameN / 8) * 2); if (!drawArrow(ctx, X, Y - 34 + b)) { ctx.fillStyle = '#ff2020'; ctx.fillRect(X - 2, Y - 38 + b, 5, 1); ctx.fillRect(X - 1, Y - 37 + b, 3, 1); ctx.fillRect(X, Y - 36 + b, 1, 1); }
-    if (game.charging) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 44, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 43, 1, 2); } }
+    if (game.charging && !drawPowBar(X, Y - 46)) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 44, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 43, 1, 2); } }
     if (!isCPU(game.cur)) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X - 8, Y + 3, 17, 2); ctx.fillStyle = '#60c0ff'; ctx.fillRect(X - 8, Y + 3, Math.round(17 * Math.min(1, game.fuel / FUEL)), 2); }
   }
   function drawMini(cx, cy) {
@@ -1270,6 +1296,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       for (let y = 0; y < 28; y++) for (let x = 0; x < 64; x++) { const m = mat(x * 8 + 4, y * 8 + 4); if (m) { mctx.fillStyle = m === STEEL ? '#c0c8d0' : m === SAND ? '#d8c088' : '#a07850'; mctx.fillRect(x, y, 1, 1); } }
     }
     const ox = VW - 66, oy = 2; ctx.fillStyle = '#000'; ctx.fillRect(ox - 1, oy - 1, 66, 30); ctx.drawImage(mini, ox, oy);
+    // moldura desenhada (folha interface2), esticada em nove partes
+    drawNineSlice(ctx, 'mini-frame', ox - 3, oy - 3, 70, 34, 7);
     ctx.fillStyle = 'rgba(58,112,200,.8)'; ctx.fillRect(ox, oy + Math.round(WATER / 8), 64, 28 - Math.round(WATER / 8));
     for (const u of units) if (u.alive && !u.hidden) { ctx.fillStyle = u.team ? '#ffd27a' : '#7dff6a'; ctx.fillRect(ox + Math.round(u.x / 8), oy + Math.round(u.y / 8) - 2, 1, 2); }
     for (const s of structs) if (s.alive) { ctx.fillStyle = frameN % 30 < 15 ? '#ff4040' : '#ffffff'; ctx.fillRect(ox + Math.round(s.x / 8), oy + Math.round(s.y / 8) - 1, 1, 1); }
@@ -1302,6 +1330,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   // ===================== UPDATE (lado cosmetico) =====================
   let drawnTick = false;
   let overHandled = false;
+  let vibeMs = 0;
   function applyEvent(ev) {
     switch (ev.kind) {
       case 'sfx': deps.audio.play(ev.name, ev.arg ?? 0); break;
@@ -1309,9 +1338,9 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       case 'shake': cam.shake = Math.max(cam.shake, ev.amount); break;
       case 'zoom': punch(ev.x, ev.y, ev.z); break;
       case 'focus': cam.focus = { x: ev.x, y: ev.y, t: ev.t }; break;
-      case 'vibrate': deps.audio.vibrate(ev.ms); break;
+      case 'vibrate': vibeMs = Math.max(vibeMs, ev.ms); break;
       case 'kid': kidSay(ev.text); break;
-      case 'mood': kidMood(ev.mood, ev.t); break;
+      case 'mood': kidMood(ev.mood, ev.t); if (ev.mood === 'happy' && !thumbFx && !handFx && w.phase !== 'setup' && Math.random() < 0.5) thumbFx = { t: 0, x: VW * (Math.random() < 0.5 ? 0.22 : 0.78) }; break;
       case 'brief':
         setTimeout(() => {
           if (deps.brief && deps.brief.length) startDialog(deps.brief, () => startTurn(w));
@@ -1402,8 +1431,11 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     w.camY = cam.y;
     step(w, input);
     controls.endFrame();
+    vibeMs = 0;
     for (const ev of w.events) applyEvent(ev);
     w.events.length = 0;
+    // uma vibracao por quadro: a mais forte (uma nova cancela a anterior no Android)
+    if (vibeMs > 0) deps.audio.vibrate(vibeMs);
     if (w.dirty) { const d = w.dirty; paintTerrain(d.x0, d.y0, d.x1, d.y1); w.dirty = null; }
     sync();
     // o atlas chegou depois do inicio da fase: repinta o chao com as texturas
@@ -1432,6 +1464,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     skipEl.style.display = w.phase === 'setup' ? 'block' : 'none';
     updateHandFx();
     if (kidState.t > 0) kidState.t--; if (kidState.blink > 0) kidState.blink--; else if (Math.random() < 0.006) kidState.blink = 7;
+    // de vez em quando, parado, a crianca mostra a lingua
+    if (kidState.tongue > 0) kidState.tongue--; else if (kidState.t <= 0 && Math.random() < 0.0012) kidState.tongue = 70;
     if (projs.some((p) => p.type === 'missile' || p.type === 'shell' || p.type === 'smissile')) kidMood('tense', 20);
     { const f = projs.find((p) => !(p.delay > 0)); const tx = f ? f.x : (cam.x + VW / 2), ty = f ? f.y : (cam.y + VH * 0.6); const fx2 = W / 2, fyy = cam.y + 20; const dx = tx - fx2, dy = ty - fyy, l = Math.hypot(dx, dy) || 1; kidState.lx += (dx / l * 4 - kidState.lx) * 0.08; kidState.ly += (Math.min(1, dy / l) * 3 - kidState.ly) * 0.08; }
     // bombardeiro do radio: quando o missil cai, o aviao segue viagem

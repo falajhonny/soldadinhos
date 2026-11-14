@@ -25,11 +25,19 @@ import {
   drawVehicleUnit,
 } from '../../src/render/spriteDraw';
 import { drawAASprite, drawBoomSprite, drawFlagSprite, drawPropSprite, drawWaves, texFor, texSample } from '../../src/render/spriteFx';
+import { drawHandArt, drawKidFaceArt } from '../../src/render/kidArt';
 
 const ROLES = ['rifle', 'grenade', 'bazooka', 'radio', 'medic', 'engineer', 'sniper', 'flamer'];
 
 /** Arquivos que desenham com o atlas. */
-const DRAW_SRC = ['src/render/spriteDraw.ts', 'src/render/spriteFx.ts', 'src/render/mvp/MvpView.ts', 'src/render/sceneArt.ts'];
+const DRAW_SRC = ['src/render/spriteDraw.ts', 'src/render/spriteFx.ts', 'src/render/mvp/MvpView.ts', 'src/render/sceneArt.ts', 'src/render/kidArt.ts'];
+
+/** Quadros montados por partes na hora: prefixo -> molde no codigo. */
+const PARTS: readonly [string, string][] = [
+  ['kid-eye-', 'kid-eye-${'],
+  ['kid-mouth-', 'kid-mouth-${'],
+  ['hand-', 'hand-${'],
+];
 
 /** Largura e altura do PNG (cabecalho IHDR). */
 function pngSize(file: string): { w: number; h: number } {
@@ -50,6 +58,12 @@ describe('atlas de sprites', () => {
       const role = ROLES.find((r) => n.startsWith(`${r}-`));
       const rest = role ? n.slice(role.length + 1) : '';
       if (role && (src.includes(`-${rest}${tick}`) || src.includes(`'${rest}'`))) return false;
+      // rosto e maos: `kid-eye-${olhos}-${lado}`, com cada parte escrita no codigo ('happy', 'l'...)
+      const part = PARTS.find(([pre]) => n.startsWith(pre));
+      if (part && src.includes(tick + part[1])) {
+        const bits = n.slice(part[0].length).split('-');
+        if (bits.every((b) => src.includes(`'${b}'`))) return false;
+      }
       return true;
     });
     expect(unused).toEqual([]);
@@ -125,6 +139,8 @@ describe('atlas de sprites', () => {
     expect(drawPropSprite(g, 'bucket', 0, 0, 12, false)).toBe(false);
     expect(drawWaves(g, 0, 0, 0, 240)).toBe(false);
     expect(texSample('tx-dirt', 0, 0, -1, [0, 0, 0])).toBe(false);
+    expect(drawKidFaceArt(g, 0, 0, { mood: 'idle', blink: false, lx: 0, laugh: false, tongue: false, blow: false })).toBe(false);
+    expect(drawHandArt(g, 'grab', 0, 0)).toBe(false);
   });
 
   it('cada material do chao classico pega a textura certa', () => {
@@ -143,9 +159,14 @@ describe('atlas de sprites', () => {
 
   it('a folha de origem de cada desenho esta no projeto', () => {
     type Box = [string, number, number, number, number];
-    const cfg = JSON.parse(readFileSync('art/sheets.json', 'utf8')) as { sheets: { file: string; names?: (string | null)[][]; boxes?: Box[]; raw?: Box[] }[] };
+    const cfg = JSON.parse(readFileSync('art/sheets.json', 'utf8')) as { sheets: { file: string; out?: string; names?: (string | null)[][]; boxes?: Box[]; raw?: Box[] }[] };
     const names = cfg.sheets.flatMap((s) => {
       expect(readFileSync(`art/sheets/${s.file}`).length).toBeGreaterThan(1000);
+      // pecas da interface HTML viram PNG proprio em public/ui, fora do atlas
+      if (s.out) {
+        for (const b of s.boxes ?? []) expect(pngSize(`public/ui/${b[0]}.png`).w).toBeGreaterThan(0);
+        return [];
+      }
       return [...(s.names ?? []).flat(), ...(s.boxes ?? []).map((b) => b[0]), ...(s.raw ?? []).map((b) => b[0])].filter((n): n is string => !!n);
     });
     expect(new Set(names).size).toBe(names.length);
