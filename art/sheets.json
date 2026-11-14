@@ -26,7 +26,24 @@
     "tuft1": 0.15,
     "tuft2": 0.15,
     "tuft3": 0.15,
-    "tuft4": 0.15
+    "tuft4": 0.15,
+    "kid-face": 0.19,
+    "kideye": 0.34,
+    "kidmouth": 0.245,
+    "hand": 0.22,
+    "pow-bar": 0.2,
+    "mini-frame": 0.32,
+    "ui-dialog": 0.25,
+    "ui-card": 0.2,
+    "ui-card-sel": 0.2,
+    "ui-dark": 0.25,
+    "ui-hp": 0.2,
+    "ui-wind": 0.25,
+    "ui-wind-arrow": 0.12,
+    "ui-arrow": 0.1,
+    "ui-clock": 0.12,
+    "ui-banner": 0.4,
+    "ui-balloon": 0.25
   },
   "sheets": [
     {
@@ -762,6 +779,398 @@
           812,
           1020,
           1020
+        ]
+      ]
+    },
+    {
+      "file": "crianca-rosto.jpg",
+      "group": "kid",
+      "label": null,
+      "notrim": true,
+      "recolor": [
+        [
+          333,
+          300,
+          612,
+          552,
+          185,
+          0,
+          "h"
+        ],
+        [
+          772,
+          300,
+          1045,
+          552,
+          185,
+          0,
+          "h"
+        ]
+      ],
+      "boxes": [
+        [
+          "kid-face",
+          161,
+          0,
+          1214,
+          767
+        ]
+      ]
+    },
+    {
+      "file": "crianca-expressoes.jpg",
+      "group": "kideye",
+      "label": null,
+      "notrim": true,
+      "key": [
+        241,
+        193,
+        147,
+        16
+      ],
+      "boxes": [
+        [
+          "kid-eye-look-l",
+          9,
+          4,
+          174,
+          181
+        ],
+        [
+          "kid-eye-look-r",
+          175,
+          4,
+          339,
+          181
+        ],
+        [
+          "kid-eye-left-l",
+          352,
+          4,
+          517,
+          181
+        ],
+        [
+          "kid-eye-right-r",
+          861,
+          4,
+          1023,
+          181
+        ],
+        [
+          "kid-eye-closed-l",
+          1036,
+          4,
+          1201,
+          181
+        ],
+        [
+          "kid-eye-closed-r",
+          1202,
+          4,
+          1366,
+          181
+        ],
+        [
+          "kid-eye-wide-l",
+          9,
+          196,
+          174,
+          376
+        ],
+        [
+          "kid-eye-wide-r",
+          175,
+          196,
+          339,
+          376
+        ],
+        [
+          "kid-eye-happy-l",
+          352,
+          196,
+          517,
+          376
+        ],
+        [
+          "kid-eye-happy-r",
+          518,
+          196,
+          681,
+          376
+        ],
+        [
+          "kid-eye-angry-l",
+          696,
+          196,
+          860,
+          376
+        ],
+        [
+          "kid-eye-angry-r",
+          861,
+          196,
+          1023,
+          376
+        ],
+        [
+          "kid-eye-squeeze-l",
+          1036,
+          196,
+          1201,
+          376
+        ],
+        [
+          "kid-eye-squeeze-r",
+          1202,
+          196,
+          1366,
+          376
+        ],
+        [
+          "kid-eye-left-r",
+          518,
+          4,
+          681,
+          181
+        ],
+        [
+          "kid-eye-right-l",
+          696,
+          4,
+          860,
+          181
+        ]
+      ]
+    },
+    {
+      "file": "crianca-expressoes.jpg",
+      "group": "kidmouth",
+      "label": null,
+      "notrim": true,
+      "key": [
+        241,
+        193,
+        147,
+        16
+      ],
+      "boxes": [
+        [
+          "kid-mouth-smile",
+          9,
+          391,
+          339,
+          571
+        ],
+        [
+          "kid-mouth-o",
+          352,
+          391,
+          681,
+          571
+        ],
+        [
+          "kid-mouth-grin",
+          696,
+          391,
+          1023,
+          571
+        ],
+        [
+          "kid-mouth-frown",
+          1036,
+          391,
+          1366,
+          571
+        ],
+        [
+          "kid-mouth-teeth",
+          9,
+          586,
+          339,
+          763
+        ],
+        [
+          "kid-mouth-tongue",
+          352,
+          586,
+          681,
+          763
+        ],
+        [
+          "kid-mouth-laugh",
+          696,
+          586,
+          1023,
+          763
+        ],
+        [
+          "kid-mouth-blow",
+          1036,
+          586,
+          1366,
+          763
+        ]
+      ]
+    },
+    {
+      "file": "maos.jpg",
+      "group": "hand",
+      "label": {
+        "side": "bottom",
+        "h": 50
+      },
+      "notrim": true,
+      "erase": [
+        [
+          140,
+          276,
+          340,
+          470,
+          "all"
+        ],
+        [
+          205,
+          228,
+          261,
+          276,
+          "greendark"
+        ]
+      ],
+      "boxes": [
+        [
+          "hand-grab",
+          3,
+          3,
+          509,
+          509
+        ],
+        [
+          "hand-open",
+          514,
+          3,
+          1020,
+          509
+        ],
+        [
+          "hand-hose",
+          3,
+          514,
+          509,
+          1020
+        ],
+        [
+          "hand-thumb",
+          514,
+          514,
+          1020,
+          1020
+        ]
+      ]
+    },
+    {
+      "file": "interface2.jpg",
+      "group": "ui",
+      "label": null,
+      "boxes": [
+        [
+          "pow-bar",
+          514,
+          590,
+          764,
+          690
+        ],
+        [
+          "mini-frame",
+          259,
+          835,
+          508,
+          1000
+        ]
+      ]
+    },
+    {
+      "file": "interface2.jpg",
+      "group": "ui2",
+      "label": null,
+      "out": "ui",
+      "boxes": [
+        [
+          "ui-dialog",
+          4,
+          4,
+          252,
+          252
+        ],
+        [
+          "ui-card",
+          259,
+          4,
+          508,
+          252
+        ],
+        [
+          "ui-card-sel",
+          515,
+          4,
+          764,
+          252
+        ],
+        [
+          "ui-dark",
+          771,
+          4,
+          1020,
+          252
+        ],
+        [
+          "ui-hp",
+          4,
+          330,
+          252,
+          470
+        ],
+        [
+          "ui-wind",
+          4,
+          590,
+          252,
+          690
+        ],
+        [
+          "ui-wind-arrow",
+          282,
+          590,
+          354,
+          690
+        ],
+        [
+          "ui-arrow",
+          906,
+          590,
+          1008,
+          690
+        ],
+        [
+          "ui-clock",
+          30,
+          825,
+          240,
+          1000
+        ],
+        [
+          "ui-banner",
+          515,
+          840,
+          764,
+          1000
+        ],
+        [
+          "ui-balloon",
+          771,
+          830,
+          1020,
+          1000
         ]
       ]
     }

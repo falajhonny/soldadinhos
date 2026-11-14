@@ -9,6 +9,7 @@
  * rotulos de texto, recorta, reduz cada desenho para o tamanho do jogo e monta
  * tudo num atlas so. Os parametros de cada folha ficam em art/sheets.json.
  */
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -84,6 +85,12 @@ async function inPage({ sheets, scale, debug }) {
     return cells;
   }
 
+  /** Cor de fundo extra da folha (ex.: pele atras dos olhos), apagada a partir da borda. */
+  let KEY = null;
+  const keyed = (r, g, b) => KEY !== null && Math.max(Math.abs(r - KEY[0]), Math.abs(g - KEY[1]), Math.abs(b - KEY[2])) <= KEY[3];
+  /** Recorte sem aparar: o quadro guarda o tamanho da caixa (encaixe conhecido). */
+  let NOTRIM = false;
+
   /** Recorta uma celula: tira o fundo e os rotulos; devolve RGBA aparado. */
   function cut(d, W, c, label, lines) {
     const w = c.x1 - c.x0 + 1;
@@ -117,7 +124,7 @@ async function inPage({ sheets, scale, debug }) {
     const useGray = PT < 60 && ng / nb > 0.02;
     const isBg = (i) => {
       const o = i * 4;
-      return purple(px[o], px[o + 1], px[o + 2]) || (useGray && gray(i));
+      return purple(px[o], px[o + 1], px[o + 2]) || (useGray && gray(i)) || keyed(px[o], px[o + 1], px[o + 2]);
     };
     // inundacao a partir da borda
     const st = [];
@@ -261,6 +268,12 @@ async function inPage({ sheets, scale, debug }) {
       if (y > y1) y1 = y;
     }
     if (x1 < 0) return null;
+    if (NOTRIM) {
+      x0 = 0;
+      y0 = 0;
+      x1 = w - 1;
+      y1 = h - 1;
+    }
     const tw = x1 - x0 + 1;
     const th = y1 - y0 + 1;
     const out = new Uint8ClampedArray(tw * th * 4);
@@ -434,6 +447,8 @@ async function inPage({ sheets, scale, debug }) {
 
   const sprites = [];
   const debugOut = {};
+  /** Pecas da interface HTML: cada uma vira um PNG proprio (border-image do CSS). */
+  const ui = {};
   for (const sh of sheets) {
     const im = await load(sh.src);
     const c = document.createElement('canvas');
@@ -443,6 +458,60 @@ async function inPage({ sheets, scale, debug }) {
     g.drawImage(im, 0, 0);
     const d = g.getImageData(0, 0, im.width, im.height).data;
     PT = sh.strict ? 60 : 25;
+    KEY = sh.key ?? null;
+    NOTRIM = !!sh.notrim;
+    // pinta regioes da folha antes do recorte: [x0, y0, x1, y1, de, tolerancia, para]
+    //   de: [r,g,b] (com a tolerancia por canal) ou um numero (verde abaixo dele = mais escuro que a pele)
+    //   para: [r,g,b] ou 'h' (mistura as cores dos dois lados da linha, segue o degrade da pele)
+    for (const [rx0, ry0, rx1, ry1, from, tol, to] of sh.recolor ?? []) {
+      const hit = (o) =>
+        typeof from === 'number'
+          ? d[o + 1] < from
+          : Math.max(Math.abs(d[o] - from[0]), Math.abs(d[o + 1] - from[1]), Math.abs(d[o + 2] - from[2])) <= tol;
+      for (let y = ry0; y <= ry1; y++) {
+        if (to !== 'h') {
+          for (let x = rx0; x <= rx1; x++) {
+            const o = (y * im.width + x) * 4;
+            if (!hit(o)) continue;
+            d[o] = to[0];
+            d[o + 1] = to[1];
+            d[o + 2] = to[2];
+          }
+          continue;
+        }
+        let x = rx0;
+        while (x <= rx1) {
+          if (!hit((y * im.width + x) * 4)) {
+            x++;
+            continue;
+          }
+          let e = x;
+          while (e + 1 <= rx1 && hit((y * im.width + e + 1) * 4)) e++;
+          // 2 px de folga dos dois lados: pula a franja do JPEG
+          const a = (y * im.width + Math.max(0, x - 3)) * 4;
+          const b = (y * im.width + Math.min(im.width - 1, e + 3)) * 4;
+          for (let q = x - 2; q <= e + 2; q++) {
+            if (q < 0 || q >= im.width) continue;
+            const t = (q - (x - 3)) / (e + 3 - (x - 3));
+            const o = (y * im.width + q) * 4;
+            for (let ch = 0; ch < 3; ch++) d[o + ch] = d[a + ch] + (d[b + ch] - d[a + ch]) * t;
+          }
+          x = e + 3;
+        }
+      }
+    }
+    // apaga regioes (vira fundo magenta): 'all' tudo; 'greendark' so verde e contorno escuro
+    for (const [rx0, ry0, rx1, ry1, mode] of sh.erase ?? []) {
+      for (let y = ry0; y <= ry1; y++) for (let x = rx0; x <= rx1; x++) {
+        const o = (y * im.width + x) * 4;
+        const [r, gg, b] = [d[o], d[o + 1], d[o + 2]];
+        const hit = mode === 'all' || (gg > r + 20 && gg > b + 10) || r + gg + b < 200;
+        if (!hit) continue;
+        d[o] = 255;
+        d[o + 1] = 0;
+        d[o + 2] = 255;
+      }
+    }
     const cells = grid(d, im.width, im.height);
     const got = [];
     for (const [name, x0, y0, x1, y1] of sh.boxes ?? []) {
@@ -479,7 +548,8 @@ async function inPage({ sheets, scale, debug }) {
     for (const { name, s } of got) {
       const k = scale[name] ?? scale[sh.group] ?? 0.25;
       const r = shrink(s, k);
-      sprites.push({ name, w: r.w, h: r.h, px: r.px, meta: measure(name, r) });
+      if (sh.out) ui[name] = toCanvas(r).toDataURL('image/png');
+      else sprites.push({ name, w: r.w, h: r.h, px: r.px, meta: measure(name, r) });
     }
     if (debug) {
       // prancha: cada recorte em tamanho real + reduzido, em xadrez
@@ -501,7 +571,10 @@ async function inPage({ sheets, scale, debug }) {
         const k = Math.min(1, (cw - 70) / s.w, (chh - 20) / s.h);
         dg.imageSmoothingEnabled = true;
         dg.drawImage(toCanvas(s), X + 2, Y + 16, s.w * k, s.h * k);
-        const sp = sprites.find((q) => q.name === name);
+        const sp = sprites.find((q) => q.name === name) ?? (() => {
+          const k = scale[name] ?? scale[sh.group] ?? 0.25;
+          return shrink(s, k);
+        })();
         dg.imageSmoothingEnabled = false;
         dg.drawImage(toCanvas(sp), X + cw - 66, Y + 16, sp.w * 2, sp.h * 2);
         dg.fillStyle = '#000';
@@ -510,7 +583,8 @@ async function inPage({ sheets, scale, debug }) {
         dg.strokeStyle = '#000';
         dg.strokeRect(X + 0.5, Y + 0.5, cw - 1, chh - 1);
       });
-      debugOut[sh.file] = dc.toDataURL('image/png');
+      // a mesma folha pode aparecer em mais de uma entrada (grupos diferentes)
+      debugOut[debugOut[sh.file] ? sh.file.replace('.jpg', `-${sh.group}.jpg`) : sh.file] = dc.toDataURL('image/png');
     }
   }
 
@@ -537,7 +611,7 @@ async function inPage({ sheets, scale, debug }) {
   ac.height = y + rowH;
   const ag = ac.getContext('2d');
   for (const s of sprites) ag.putImageData(new ImageData(s.px, s.w, s.h), s.at[0], s.at[1]);
-  return { png: ac.toDataURL('image/png'), frames, debugOut };
+  return { png: ac.toDataURL('image/png'), frames, debugOut, ui };
 }
 
 /* ---------------------------------------------------------------- no node */
@@ -566,8 +640,12 @@ writeFileSync(
     `/**\n * Quadros do atlas em public/sprites/atlas.png (1 pixel do atlas = meio pixel do jogo):\n` +
     ` * [x, y, largura, altura, ...encaixe]. Bracos: [ombroX, ombroY]. Os outros: [meio da base,\n` +
     ` * meio do capacete, topo do capacete].\n */\n` +
-    `export const FRAMES: Readonly<Record<string, readonly number[]>> = {\n${body.join('\n')}\n};\n`,
+    `export const FRAMES: Readonly<Record<string, readonly number[]>> = {\n${body.join('\n')}\n};\n\n` +
+    `/** Muda a cada atlas novo: vai no endereco da imagem, para o navegador nao juntar a imagem velha com a tabela nova. */\n` +
+    `export const ATLAS_VERSION = '${createHash('sha1').update(b64(res.png)).digest('hex').slice(0, 10)}';\n`,
 );
+mkdirSync(join(ROOT, 'public/ui'), { recursive: true });
+for (const [n, u] of Object.entries(res.ui)) writeFileSync(join(ROOT, 'public/ui', `${n}.png`), b64(u));
 if (DEBUG) {
   mkdirSync(DEBUG, { recursive: true });
   for (const [f, u] of Object.entries(res.debugOut)) writeFileSync(join(DEBUG, f.replace('.jpg', '.png')), b64(u));

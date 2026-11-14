@@ -1,5 +1,28 @@
 # Changelog
 
+## Em andamento — Criança desenhada, mãos com braço longo, interface e som no celular
+
+### Arte nova
+
+- Rosto da criança com a arte das folhas `crianca-rosto` e `crianca-expressoes`: 10 expressões
+  montadas por humor, menor e mais apagado atrás da cerca, como na referência do quintal.
+- Mãos da folha `maos`: pegar, aberta, esguicho e joinha. A manga da folha terminava na borda do
+  quadro; agora uma manga listrada feita por código continua do punho, dobra o cotovelo e sobe até
+  fora da tela, sem emenda. O joinha aparece às vezes quando a criança gosta de uma jogada.
+- Interface da folha `interface2`: barra de força, moldura do minimapa, caixas, cartões, barra de
+  vida, vento, relógio e faixa de anúncio.
+
+### Som e vibração no celular
+
+- iPhone: a trilha gravada (`<audio>`) segurava a sessão de áudio como mídia no menu. Na partida,
+  quase todos os mapas usam trilha sintetizada; sem o `<audio>` tocando, a sessão voltava a
+  "ambiente" e a chave de silencioso calava os efeitos. Um `<audio>` mudo em loop (só no iOS) mantém
+  a sessão como mídia o jogo inteiro.
+- iPhone não tem `navigator.vibrate`: a vibração usa o toque do interruptor nativo do Safari
+  (iOS 18+), com mais toques nos estrondos maiores.
+- Android: uma vibração por quadro, a mais forte (cada chamada ao `vibrate` cancela a anterior), e
+  mínimo de 40 ms: os 25 ms do ferimento ficavam abaixo do que muitos motores chegam a ligar.
+
 ## 0.5.0 — Vento, avião com paraquedistas, mão da criança
 
 ### Mão da criança posicionando o esquadrão (fase `setup`)

@@ -34,6 +34,7 @@ import { BOSSES, type BossId } from './data/bosses';
 import { nameOf } from './ui/album';
 import { loadToySoldiers } from './ui/toySoldier';
 import { loadSprites } from './render/sprites';
+import { ATLAS_VERSION } from './render/spriteAtlas';
 
 declare global {
   interface Window {
@@ -112,8 +113,9 @@ class App {
     // o audio so nasce num gesto. No iPhone o gesto valido e o touchend/click
     // (pointerdown nao conta) e o contexto volta a suspender ao sair do app,
     // entao todo gesto confere de novo (barato quando ja esta tocando).
+    // unlock tambem religa o <audio> mudo do iPhone se o sistema o pausou
     const unlock = (): void => {
-      if (!this.audio.running) this.audio.unlock();
+      this.audio.unlock();
       this.music.kick();
     };
     for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
@@ -122,7 +124,7 @@ class App {
     // app em segundo plano: a musica gravada para; ao voltar, retoma
     document.addEventListener('visibilitychange', () => {
       this.music.hidden(document.hidden);
-      if (!document.hidden) this.audio.unlock();
+      this.audio.hidden(document.hidden);
     });
 
     // START abre a pausa
@@ -366,7 +368,7 @@ class App {
   /** Ciclo principal das telas. */
   async run(): Promise<void> {
     // desenhos dos soldadinhos, veiculos e caixas (enquanto carrega, vale o desenho antigo)
-    void loadSprites(`${import.meta.env.BASE_URL}sprites/atlas.png`);
+    void loadSprites(`${import.meta.env.BASE_URL}sprites/atlas.png?v=${ATLAS_VERSION}`);
     if (!this.introShown) {
       this.introShown = true;
       await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });
