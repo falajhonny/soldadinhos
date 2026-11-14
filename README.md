@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 359 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 361 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -158,8 +158,9 @@ Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig`
 
 ## Arte desenhada à mão (sprites)
 
-Soldados, braços com cada arma, tanque, caminhão lança-míssil, submarino, avião, paraquedas, caixas e
-projéteis vêm de folhas desenhadas à mão, guardadas em `art/sheets/`. O script `npm run sprites`
+Soldados, braços com cada arma, tanque, caminhão lança-míssil, submarino, avião, paraquedas, caixas,
+projéteis, explosões, fumaça, detritos, fogo, água, interface, antiaéreo, lata, bandeira, objetos do
+quintal e as texturas do chão vêm de 15 folhas desenhadas à mão, guardadas em `art/sheets/`. O script `npm run sprites`
 transforma as folhas no atlas `public/sprites/atlas.png` e na tabela `src/render/spriteAtlas.ts`.
 Ele acha a grade de cada folha, apaga o fundo (magenta, lilás e cinza quadriculado), tira os rótulos,
 recorta, reduz e marca os pontos de encaixe (ombro do braço, capacete e base do soldado). Escala e
@@ -170,6 +171,20 @@ nomes de cada folha ficam em `art/sheets.json`.
   braço com a arma, que gira no ombro com o ângulo.
 - O atlas vem verde. O time cáqui e os veículos sem dono são pintados na hora, pela luz do plástico.
 - Fim de partida: quem venceu bate continência, quem perdeu levanta a bandeira branca.
+- Depois do tiro cada função tem a sua pose (ajoelhado, deitado, fone no rádio, braço vazio do
+  granadeiro); o rádio mira o sinalizador no alvo, o engenheiro gira a chave, quem cava usa a pá, quem
+  recua corre e quem está ferido ajoelha.
+- Explosões: pequena (morte de soldado), média (granada, foguete) e cogumelo (míssil, bomba), com
+  anel de choque, clarão, detritos pelo material do chão (terra, cacos, lascas), poeira, cratera ou
+  queimado no chão e coluna de fumaça. Na água, respingo e bolhas.
+- O chão das telas clássicas é pintado com as texturas (terra, terra funda, grama, areia, piso da
+  cozinha, carpete, aço, madeira, azulejo, blocos, lama e queimado), com bordas desenhadas. As telas
+  novas mantêm a paleta delas; nelas só o queimado e a lama usam o desenho.
+- Submarino lança míssil (quadro próprio), afunda quando destruído e mostra o periscópio enterrado;
+  tanque recua o cano com clarão, solta fumaça do escapamento, fumega quebrado e aparece enterrado.
+- Avião abre a porta antes de soltar a carga, tem sombra no chão; o bombardeiro sai pegando fogo ao
+  passar pelo antiaéreo. Paraquedista de fuzil, caixa de paraquedas e paraquedas murcho no chão.
+- O teste `tests/render/sprites.test.ts` falha se algum quadro do atlas não for usado pelo desenho.
 - Enquanto o atlas não carrega (e nos testes), vale o desenho antigo, feito por código.
 
 Para trocar um desenho, edite a folha em `art/sheets/`, rode `npm run sprites` e confira com

@@ -134,3 +134,19 @@ export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number,
   g.restore();
   return true;
 }
+
+const pixCache = new Map<string, { w: number; h: number; d: Uint8ClampedArray }>();
+
+/** Pixels crus de um quadro (texturas do chao). null se o atlas nao carregou. */
+export function spritePixels(name: string): { w: number; h: number; d: Uint8ClampedArray } | null {
+  const hit = pixCache.get(name);
+  if (hit) return hit;
+  const f = FRAMES[name];
+  const sh = sheets?.[0];
+  const g = sh?.getContext('2d');
+  if (!f || !g) return null;
+  const [x = 0, y = 0, w = 0, h = 0] = f;
+  const out = { w, h, d: g.getImageData(x, y, w, h).data };
+  pixCache.set(name, out);
+  return out;
+}
