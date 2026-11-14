@@ -16,6 +16,23 @@ import { jetReady } from '../core/carrier';
 import { CARRIER } from '../data/carrier';
 import { TERRITORY } from '../data/gadgets';
 import type { World } from '../core/types';
+import { doctrineIcon, faceIcon, icon, roleItemIcon } from './icons';
+
+/** Quadros que uma mensagem fica na tela (60 por segundo). */
+const BANNER_LIFE = 110;
+/** Quadros finais em que ela some. */
+const BANNER_FADE = 14;
+/** Espaco minimo entre duas mensagens novas. */
+const BANNER_GAP = 22;
+/** Mensagens visiveis ao mesmo tempo. */
+const BANNER_MAX = 2;
+/** Mensagens esperando a vez; as mais velhas sao descartadas. */
+const BANNER_QUEUE = 4;
+
+/** Altura do retrato no cartao do soldado (px CSS). */
+const CARD_FACE = 24;
+/** Altura do icone da arma no cartao. */
+const CARD_ITEM = 9;
 
 /** Elementos da HUD, buscados uma vez. */
 export class Hud {
@@ -35,8 +52,12 @@ export class Hud {
   private lastDocs = '';
 
   private bannerQueue: string[] = [];
-  private bannerT = 0;
+  /** Quadros ate a proxima mensagem poder entrar (espaca as rajadas). */
+  private bannerGap = 0;
+  /** Mensagens na tela, com os quadros que faltam para sairem. */
+  private bannerLive: { el: HTMLElement; text: string; t: number }[] = [];
   private lastCards = '';
+  private lastItems = '';
 
   constructor(root: ParentNode) {
     const pick = (id: string): HTMLElement => {
@@ -57,25 +78,44 @@ export class Hud {
     this.rBtn = root.querySelector<HTMLElement>('[data-btn="r"]');
   }
 
-  /** Enfileira um anuncio; ignora repetidos ainda na fila. */
+  /** Enfileira um anuncio; ignora repetidos ainda na fila ou na tela. */
   pushBanner(text: string): void {
-    if (this.bannerQueue.includes(text)) return;
+    if (this.bannerQueue.includes(text) || this.bannerLive.some((m) => m.text === text)) return;
     this.bannerQueue.push(text);
+    // rajada longa: fica so com as mais novas
+    if (this.bannerQueue.length > BANNER_QUEUE) this.bannerQueue.splice(0, this.bannerQueue.length - BANNER_QUEUE);
   }
 
-  /** Avanca a faixa de anuncios. Chame por quadro. */
+  /**
+   * Avanca as mensagens. Chame por quadro. Ficam embaixo, perto da agua, no
+   * maximo BANNER_MAX de cada vez: a mais velha sai quando chega outra.
+   */
   private stepBanner(): void {
-    if (this.bannerT > 0) {
-      this.bannerT--;
+    for (const m of this.bannerLive) {
+      m.t--;
+      if (m.t === BANNER_FADE) m.el.classList.add('out');
+    }
+    if (this.bannerLive.some((m) => m.t <= 0)) {
+      for (const m of this.bannerLive) if (m.t <= 0) m.el.remove();
+      this.bannerLive = this.bannerLive.filter((m) => m.t > 0);
+    }
+    if (this.bannerGap > 0) {
+      this.bannerGap--;
       return;
     }
     const next = this.bannerQueue.shift();
     if (next === undefined) return;
-    this.banner.textContent = next;
-    this.banner.classList.remove('show');
-    void this.banner.offsetWidth; // reinicia a animacao
-    this.banner.classList.add('show');
-    this.bannerT = 50;
+    const old = this.bannerLive.length >= BANNER_MAX ? this.bannerLive[0] : undefined;
+    if (old && old.t > BANNER_FADE) {
+      old.t = BANNER_FADE;
+      old.el.classList.add('out');
+    }
+    const el = document.createElement('div');
+    el.className = next.startsWith('VEZ D') ? 'msg turn' : 'msg';
+    el.textContent = next;
+    this.banner.appendChild(el);
+    this.bannerLive.push({ el, text: next, t: BANNER_LIFE });
+    this.bannerGap = BANNER_GAP;
   }
 
   /** Atualiza tudo a partir do estado (MVP update/renderCards/updateInfo/updateDocs). */
@@ -126,13 +166,13 @@ export class Hud {
     const inv = w.teams[w.cur].inv;
     if ((inv.para > 0 || inv.parts > 0 || inv.jetpack > 0 || inv.shovel > 0) && !cpuTurn) {
       this.items.style.display = 'block';
-      this.set(
-        this.items,
-        (inv.para > 0 ? `🪂 L: REFORÇO ×${inv.para} ` : '') +
-          (inv.jetpack > 0 ? `🎒×${inv.jetpack} ` : '') +
-          (inv.shovel > 0 ? `⛏×${inv.shovel} ` : '') +
-          (inv.parts > 0 ? `🔧×${inv.parts}` : ''),
-      );
+      const it = (name: string, emoji: string): string => icon(name, 11) || emoji;
+      const html =
+        (inv.para > 0 ? `<span>${it('item-para', '🪂')} L: REFORÇO ×${inv.para}</span>` : '') +
+        (inv.jetpack > 0 ? `<span>${it('item-pack', '🎒')}×${inv.jetpack}</span>` : '') +
+        (inv.shovel > 0 ? `<span>${it('item-shovel', '⛏')}×${inv.shovel}</span>` : '') +
+        (inv.parts > 0 ? `<span>${it('item-build', '🔧')}×${inv.parts}</span>` : '');
+      if (html !== this.lastItems) this.items.innerHTML = this.lastItems = html;
     } else {
       this.items.style.display = 'none';
     }
@@ -190,8 +230,15 @@ export class Hud {
           (u.inTank >= 0 ? '🛡' : '') +
           (u.gold ? '✨' : '');
         const wp = u.alive ? st || (u.role === 'radio' ? `MÍSSIL ×${u.ammo}` : `${Math.max(0, u.hp)} HP`) : 'FORA';
-        return `<div class="card ${t ? 'tanc' : ''} ${sel ? 'sel' : ''} ${u.alive ? '' : 'dead'}" data-uid="${u.id}">
-      <div class="nm"><span>${u.inTank >= 0 ? (w.tanks[u.inTank]?.kind === 'sub' ? 'SUBMARINO' : 'TANQUE') : R.arma.toUpperCase()}</span><span>${R.icon}</span></div>
+        const sub = u.inTank >= 0 && w.tanks[u.inTank]?.kind === 'sub';
+        // retrato "em acao": quem esta atirando agora, ou quem esta quase caindo
+        const act = u.alive && ((sel && (w.charging || w.phase === 'fire')) || pc <= 20);
+        const face =
+          u.inTank >= 0 ? icon(sub ? 'item-sub' : 'item-tank', CARD_FACE * 0.7) : faceIcon(u.role, CARD_FACE, act);
+        const weapon = u.inTank >= 0 ? '' : roleItemIcon(u.role, CARD_ITEM);
+        return `<div class="card ${t ? 'tanc' : ''} ${sel ? 'sel' : ''} ${u.alive ? '' : 'dead'}${face ? ' hasface' : ''}" data-uid="${u.id}">
+      ${face ? `<div class="pf">${face}</div>` : ''}
+      <div class="nm"><span>${u.inTank >= 0 ? (sub ? 'SUBMARINO' : 'TANQUE') : R.arma.toUpperCase()}</span><span>${weapon || R.icon}</span></div>
       <div class="hpb"><i class="${cl}" style="width:${pc}%"></i></div>
       <div class="wp">${wp}</div></div>`;
       })
@@ -252,13 +299,17 @@ export class Hud {
       ids
         .map(
           (id) =>
-            `<span style="color:${DOCTRINES[id].bom ? '#9f9' : '#ff9a8a'}">${DOCTRINES[id].icone} ${DOCTRINES[id].nome} <small style="opacity:.8">(${DOCTRINES[id].efeito})</small></span>`,
+            `<span style="color:${DOCTRINES[id].bom ? '#9f9' : '#ff9a8a'}">${doctrineIcon(id, 10) || DOCTRINES[id].icone} ${DOCTRINES[id].nome} <small style="opacity:.8">(${DOCTRINES[id].efeito})</small></span>`,
         )
         .join(' · ') || '<span style="opacity:.6">nenhuma doutrina</span>';
     const other = t === 0 ? 1 : 0;
     const docs =
       `<b style="color:#fff">DOUTRINA ${TEAM_NAMES[t]}:</b> ${chips(teamDoctrines(w, t))}` +
-      (isCpu(w, t) ? '' : ` &nbsp;|&nbsp; <b style="color:#fff">INIMIGO:</b> ${teamDoctrines(w, other).map((id) => DOCTRINES[id].icone).join(' ')}`);
+      (isCpu(w, t)
+        ? ''
+        : ` &nbsp;|&nbsp; <b style="color:#fff">INIMIGO:</b> ${teamDoctrines(w, other)
+            .map((id) => doctrineIcon(id, 10) || DOCTRINES[id].icone)
+            .join(' ')}`);
     if (docs !== this.lastDocs) {
       this.docline.innerHTML = docs;
       this.lastDocs = docs;
@@ -289,7 +340,8 @@ export class Hud {
 /** Cartao de uma funcao na tela de esquadrao. */
 export function roleCard(role: RoleId, count: number, locked: boolean): string {
   const d = ROLES[role];
-  return `<div class="rc${count > 0 ? ' on' : ''}${locked ? ' lock' : ''}" data-role="${role}" data-n="${count}">
-    <b>${d.nome}</b>${d.arma}<br><span class="muted">${d.info}</span>
+  const face = faceIcon(role, 34);
+  return `<div class="rc${count > 0 ? ' on' : ''}${locked ? ' lock' : ''}${face ? ' hasface' : ''}" data-role="${role}" data-n="${count}">
+    ${face ? `<div class="pf">${face}</div>` : ''}<div><b>${d.nome}</b>${roleItemIcon(role, 9)} ${d.arma}<br><span class="muted">${d.info}</span></div>
   </div>`;
 }

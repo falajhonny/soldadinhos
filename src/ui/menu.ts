@@ -12,6 +12,7 @@ import type { GameMode, MatchConfig, MatchKind, Weather } from '../core/types';
 import { Rng } from '../core/rng';
 import { t } from '../i18n';
 import { roleCard } from './hud';
+import { doctrineIcon, faceIcon, icon, rankIcon } from './icons';
 import { mountKid, type KidMood } from './kidScene';
 import { nameOf, stickerCanvas } from './album';
 import { albumProgress, allStickers, parseKey, VARIANTS, type Album } from '../core/album';
@@ -51,6 +52,17 @@ function mapDesc(id: MapId): string {
   const m = MAPS[id];
   const fixed = m.weather ? ` <b>Clima fixo: ${t(`clima.${m.weather}`)}.</b>` : '';
   return `${m.desc ?? ''}${fixed}`;
+}
+
+/** Linha de XP do fim da campanha. */
+export interface GainRow {
+  nome: string;
+  role: RoleId;
+  /** Patente depois da partida (insignia). */
+  rank: string;
+  xp: number;
+  promo: string | null;
+  ferido: boolean;
 }
 
 export class Menu {
@@ -168,7 +180,7 @@ export class Menu {
             : ids
                 .map((id) => {
                   const d = DOCTRINES[id as keyof typeof DOCTRINES];
-                  return `<span class="${d.bom ? 'good' : 'bad'}">${d.icone} ${d.nome} <small>(${d.efeito})</small></span>`;
+                  return `<span class="${d.bom ? 'good' : 'bad'}">${doctrineIcon(id as keyof typeof DOCTRINES, 12) || d.icone} ${d.nome} <small>(${d.efeito})</small></span>`;
                 })
                 .join(' · ');
 
@@ -295,7 +307,7 @@ export class Menu {
   result(
     title: string,
     text: string,
-    rows: readonly { nome: string; xp: number; promo: string | null; ferido: boolean }[],
+    rows: readonly GainRow[],
     mood: KidMood = 'win',
     extra = '',
   ): Promise<void> {
@@ -303,12 +315,12 @@ export class Menu {
       const list = rows
         .map(
           (r) =>
-            `<div class="xprow"><span>${r.nome}</span><span>+${r.xp} XP ${r.promo ? `<b class="good">${r.promo}</b>` : ''}${r.ferido ? `<b class="bad">FERIDO</b>` : ''}</span></div>`,
+            `<div class="xprow"><span>${faceIcon(r.role, 18, r.ferido)} ${rankIcon(r.rank, 12)} ${r.nome}</span><span>+${r.xp} XP ${r.promo ? `<b class="good">${r.promo}</b>` : ''}${r.ferido ? `<b class="bad">FERIDO</b>` : ''}</span></div>`,
         )
         .join('');
       this.show(`
         <div class="kidwrap"></div>
-        <div class="title">${title}</div>
+        <div class="title">${mood === 'win' ? `${icon('win-star', 16)} ${title} ${icon('win-star', 16)}` : title}</div>
         <div class="sub">${text}</div>${extra}
         ${rows.length > 0 ? `<div class="act"><b>${t('resultado.xp')}</b></div>${list}` : ''}
         <button class="mbtn" data-ok>${t('resultado.continuar')}</button>

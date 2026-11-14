@@ -1,5 +1,26 @@
 # Changelog
 
+## Em andamento — Retratos dos soldados, ícones desenhados e mensagens embaixo
+
+### Mensagens da partida
+
+- Os anúncios ("BAIXA!", "TANQUE DESTRUÍDO!", "VEZ DO CÁQUI"...) saíam um de cada vez, grandes, no
+  meio da tela, e uma sequência deles tapava a mira. Agora ficam embaixo, logo acima da água, em
+  letra pequena sobre fundo translúcido: no máximo duas ao mesmo tempo, a mais velha some quando chega
+  outra, repetidas são ignoradas e a fila guarda só as 4 mais novas. No desktop a pilha fica acima
+  dos cartões.
+
+### Arte nova
+
+- Retratos das 8 funções (folha `retratos`), cada uma com a cara normal e "em ação". Os cartões
+  da partida mostram o retrato; quem está atirando, ou com pouca vida, faz a cara de ação. A escolha
+  do esquadrão e a tela de XP da campanha também mostram o retrato.
+- Ícones de armas e itens (folha `icones-itens`): arma de cada cartão, paraquedas, mochila a jato,
+  pá e peças na barra da mochila.
+- Insígnias (folha `insignias`): as 11 doutrinas na linha de doutrina e no menu, as 4 patentes no
+  XP da campanha e a estrela da vitória.
+- Favicon e ícones do app com o rosto do soldado de bazuca (`art/icon/soldado-rosto.jpg`).
+
 ## Em andamento — Criança desenhada, mãos com braço longo, interface e som no celular
 
 ### Arte nova

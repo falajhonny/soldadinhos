@@ -1,0 +1,58 @@
+// Gerado por scripts/sprites.mjs a partir de art/sheets. Nao editar a mao.
+/** Icones do HTML em public/ui/icons.png: [x, y, largura, altura]. */
+export const ICONS: Readonly<Record<string, readonly [number, number, number, number]>> = {
+  'doc-art': [43, 153, 41, 34],
+  'doc-cerco': [86, 153, 41, 34],
+  'doc-fogo': [129, 153, 41, 34],
+  'doc-hosp': [172, 153, 41, 34],
+  'doc-leve': [301, 153, 41, 34],
+  'doc-pesado': [387, 153, 41, 34],
+  'doc-recon': [215, 153, 41, 34],
+  'doc-semcura': [0, 189, 41, 34],
+  'doc-semradio': [430, 153, 41, 34],
+  'doc-sozinho': [344, 153, 41, 34],
+  'doc-trinch': [258, 153, 41, 34],
+  'face-bazooka': [256, 0, 62, 54],
+  'face-bazooka-act': [320, 0, 62, 54],
+  'face-engineer': [128, 56, 62, 54],
+  'face-engineer-act': [192, 56, 62, 54],
+  'face-flamer': [384, 56, 62, 54],
+  'face-flamer-act': [448, 56, 62, 54],
+  'face-grenade': [128, 0, 62, 54],
+  'face-grenade-act': [192, 0, 62, 54],
+  'face-medic': [0, 56, 62, 54],
+  'face-medic-act': [64, 56, 62, 54],
+  'face-radio': [384, 0, 62, 54],
+  'face-radio-act': [448, 0, 62, 54],
+  'face-rifle': [0, 0, 62, 54],
+  'face-rifle-act': [64, 0, 62, 54],
+  'face-sniper': [256, 56, 62, 54],
+  'face-sniper-act': [320, 56, 62, 54],
+  'item-bazooka': [44, 112, 43, 39],
+  'item-build': [147, 189, 38, 32],
+  'item-flame': [244, 112, 28, 35],
+  'item-grenade': [86, 189, 24, 33],
+  'item-ladder': [89, 112, 19, 39],
+  'item-launcher': [187, 189, 44, 31],
+  'item-medic': [112, 189, 33, 33],
+  'item-pack': [191, 112, 32, 36],
+  'item-para': [149, 112, 40, 38],
+  'item-radio': [225, 112, 17, 35],
+  'item-rifle': [0, 112, 42, 39],
+  'item-rope': [274, 112, 36, 35],
+  'item-shovel': [110, 112, 37, 38],
+  'item-sniper': [312, 112, 34, 34],
+  'item-sub': [233, 189, 43, 28],
+  'item-tank': [278, 189, 44, 24],
+  'rank-cabo': [391, 112, 41, 34],
+  'rank-sargento': [434, 112, 41, 34],
+  'rank-soldado': [348, 112, 41, 34],
+  'rank-tenente': [0, 153, 41, 34],
+  'win-star': [43, 189, 41, 34],
+};
+
+/** Tamanho da folha de icones. */
+export const ICONS_SIZE: readonly [number, number] = [512, 223];
+
+/** Muda a cada folha nova (vai no endereco da imagem). */
+export const ICONS_VERSION = 'dbf3843c8a';

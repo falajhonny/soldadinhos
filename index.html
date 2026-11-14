@@ -17,7 +17,7 @@
     <meta name="robots" content="noai, noimageai" />
     <meta name="tdm-reservation" content="1" />
     <meta name="copyright" content="© 2026 Plastic Soldiers. Todos os direitos reservados." />
-    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="./favicon-64.png" type="image/png" sizes="64x64" />
     <link rel="icon" href="./favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -187,44 +187,52 @@
         padding: 5px;
         border-radius: 4px;
       }
+      /* mensagens: embaixo, logo acima da agua, translucidas e pequenas,
+         para nao tapar o campo; no maximo duas (src/ui/hud.ts stepBanner) */
       #banner {
         position: absolute;
         left: 50%;
-        top: 38%;
-        transform: translate(-50%, -50%) scale(0);
-        font-size: 13px;
-        color: #ffe14a;
-        text-shadow:
-          2px 2px 0 #000,
-          -2px 2px 0 #000,
-          2px -2px 0 #000,
-          -2px -2px 0 #000,
-          0 4px 0 #8a2a00;
-        white-space: nowrap;
+        bottom: 9%;
+        transform: translateX(-50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        max-width: 92%;
         pointer-events: none;
-        text-align: center;
         z-index: 20;
       }
-      #banner.show {
-        animation: pop 1.3s ease-out forwards;
+      #banner .msg {
+        font-size: 8px;
+        line-height: 1.25;
+        color: #ffe9a0;
+        background: rgba(16, 20, 44, 0.5);
+        border-radius: 3px;
+        padding: 2px 6px;
+        text-shadow: 1px 1px 0 #000;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        opacity: 0.88;
+        animation: msgIn 0.22s ease-out;
+        transition:
+          opacity 0.22s,
+          transform 0.22s;
       }
-      @keyframes pop {
-        0% {
-          transform: translate(-50%, -50%) scale(0) rotate(-8deg);
-        }
-        15% {
-          transform: translate(-50%, -50%) scale(1.2) rotate(3deg);
-        }
-        25% {
-          transform: translate(-50%, -50%) scale(1) rotate(0);
-        }
-        80% {
-          opacity: 1;
-          transform: translate(-50%, -60%) scale(1);
-        }
-        100% {
+      #banner .msg.turn {
+        color: #fff;
+        background: rgba(120, 30, 10, 0.5);
+      }
+      #banner .msg.out {
+        opacity: 0;
+        transform: translateY(-4px);
+      }
+      @keyframes msgIn {
+        from {
           opacity: 0;
-          transform: translate(-50%, -80%) scale(0.9);
+          transform: translateY(6px);
         }
       }
 
@@ -924,9 +932,13 @@
       [data-layout='desktop'] #modeTag {
         font-size: 8px;
       }
+      /* no desktop os cartoes ficam por cima do canvas, embaixo: a pilha sobe acima deles */
       [data-layout='desktop'] #banner {
-        font-size: 22px;
-        top: 32%;
+        bottom: max(17%, 140px);
+      }
+      [data-layout='desktop'] #banner .msg {
+        font-size: 12px;
+        padding: 3px 10px;
       }
 
       /* legenda do teclado, so no desktop */
@@ -1069,8 +1081,7 @@
       .card,
       .hpb,
       #wind,
-      #modeTag,
-      #banner {
+      #modeTag {
         image-rendering: pixelated;
       }
       .frbox {
@@ -1168,17 +1179,79 @@
         background: #f8f8f8 url(./ui/ui-clock.png) 4px center / 13px auto no-repeat;
         image-rendering: pixelated;
       }
-      #banner {
-        border: 6px solid transparent;
-        border-image: url(./ui/ui-banner.png) 6 fill / 6px stretch;
-        padding: 3px 10px;
-      }
       #kid {
         border-color: #1e2748;
         border-radius: 5px;
       }
       #kid::after {
         border-top-color: #1e2748;
+      }
+
+      /* ---------- icones desenhados (src/ui/icons.ts -> public/ui/icons.png) ---------- */
+      .ic {
+        display: inline-block;
+        vertical-align: middle;
+        background-repeat: no-repeat;
+        image-rendering: pixelated;
+        flex: none;
+      }
+      /* insignias: o painel verde da folha; as de penalidade vem sem painel */
+      .ic.badge {
+        background-color: #3e5a36;
+        border-radius: 2px;
+        box-shadow: 0 0 0 1px #1b2a18;
+      }
+      /* cartao do soldado: retrato a esquerda, nome/vida/estado a direita */
+      .card.hasface {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: auto auto auto;
+        column-gap: 3px;
+        align-items: center;
+        padding-left: 2px;
+      }
+      .card.hasface .pf {
+        grid-row: 1 / 4;
+        align-self: end;
+        line-height: 0;
+        margin-bottom: -2px;
+      }
+      .card .nm {
+        gap: 2px;
+      }
+      .card .nm .ic {
+        margin-top: -2px;
+      }
+      .card .nm span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .rc.hasface {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 6px;
+        align-items: start;
+      }
+      .rc .pf {
+        line-height: 0;
+      }
+      .rc .ic:not(.face) {
+        margin-right: 2px;
+      }
+      #items span {
+        margin-right: 6px;
+        white-space: nowrap;
+      }
+      #items .ic {
+        margin-right: 2px;
+      }
+      .xprow .ic {
+        margin-right: 2px;
+      }
+      #docline .ic,
+      .good .ic,
+      .bad .ic {
+        margin: -2px 1px 0 0;
       }
     </style>
   </head>

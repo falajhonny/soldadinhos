@@ -2,6 +2,7 @@
  * Gera o atlas de sprites a partir das folhas em art/sheets.
  *
  *   node scripts/sprites.mjs            -> public/sprites/atlas.png + src/render/spriteAtlas.ts
+ *                                          (+ public/ui/*.png e public/ui/icons.png + src/ui/iconAtlas.ts)
  *   node scripts/sprites.mjs --debug D  -> tambem grava em D uma prancha de conferencia por folha
  *
  * Usa o Chromium do Playwright so como "editor de imagem": acha a grade preta de
@@ -90,6 +91,8 @@ async function inPage({ sheets, scale, debug }) {
   const keyed = (r, g, b) => KEY !== null && Math.max(Math.abs(r - KEY[0]), Math.abs(g - KEY[1]), Math.abs(b - KEY[2])) <= KEY[3];
   /** Recorte sem aparar: o quadro guarda o tamanho da caixa (encaixe conhecido). */
   let NOTRIM = false;
+  /** Folha so com fundo magenta: o cinza claro e desenho (chave inglesa), nunca fundo. */
+  let NOGRAY = false;
 
   /** Recorta uma celula: tira o fundo e os rotulos; devolve RGBA aparado. */
   function cut(d, W, c, label, lines) {
@@ -121,7 +124,7 @@ async function inPage({ sheets, scale, debug }) {
       nb++;
       if (gray(y * w + x)) ng++;
     }
-    const useGray = PT < 60 && ng / nb > 0.02;
+    const useGray = !NOGRAY && PT < 60 && ng / nb > 0.02;
     const isBg = (i) => {
       const o = i * 4;
       return purple(px[o], px[o + 1], px[o + 2]) || (useGray && gray(i)) || keyed(px[o], px[o + 1], px[o + 2]);
@@ -449,6 +452,8 @@ async function inPage({ sheets, scale, debug }) {
   const debugOut = {};
   /** Pecas da interface HTML: cada uma vira um PNG proprio (border-image do CSS). */
   const ui = {};
+  /** Icones do HTML (out: 'icons'): retratos, itens e insignias numa folha so. */
+  const icons = [];
   for (const sh of sheets) {
     const im = await load(sh.src);
     const c = document.createElement('canvas');
@@ -460,6 +465,7 @@ async function inPage({ sheets, scale, debug }) {
     PT = sh.strict ? 60 : 25;
     KEY = sh.key ?? null;
     NOTRIM = !!sh.notrim;
+    NOGRAY = !!sh.nogray;
     // pinta regioes da folha antes do recorte: [x0, y0, x1, y1, de, tolerancia, para]
     //   de: [r,g,b] (com a tolerancia por canal) ou um numero (verde abaixo dele = mais escuro que a pele)
     //   para: [r,g,b] ou 'h' (mistura as cores dos dois lados da linha, segue o degrade da pele)
@@ -548,7 +554,8 @@ async function inPage({ sheets, scale, debug }) {
     for (const { name, s } of got) {
       const k = scale[name] ?? scale[sh.group] ?? 0.25;
       const r = shrink(s, k);
-      if (sh.out) ui[name] = toCanvas(r).toDataURL('image/png');
+      if (sh.out === 'icons') icons.push({ name, w: r.w, h: r.h, px: r.px });
+      else if (sh.out) ui[name] = toCanvas(r).toDataURL('image/png');
       else sprites.push({ name, w: r.w, h: r.h, px: r.px, meta: measure(name, r) });
     }
     if (debug) {
@@ -588,30 +595,35 @@ async function inPage({ sheets, scale, debug }) {
     }
   }
 
-  // empacota em prateleiras
-  sprites.sort((a, b) => b.h - a.h);
-  const AW = 1024;
-  let x = 0;
-  let y = 0;
-  let rowH = 0;
-  const frames = {};
-  for (const s of sprites) {
-    if (x + s.w + 1 > AW) {
-      x = 0;
-      y += rowH + 1;
-      rowH = 0;
+  /** Empacota em prateleiras; devolve o PNG e os quadros. */
+  const pack = (list, AW, gap) => {
+    list.sort((a, b) => b.h - a.h);
+    let x = 0;
+    let y = 0;
+    let rowH = 0;
+    const frames = {};
+    for (const s of list) {
+      if (x + s.w + gap > AW) {
+        x = 0;
+        y += rowH + gap;
+        rowH = 0;
+      }
+      frames[s.name] = { x, y, w: s.w, h: s.h, meta: s.meta };
+      s.at = [x, y];
+      x += s.w + gap;
+      rowH = Math.max(rowH, s.h);
     }
-    frames[s.name] = { x, y, w: s.w, h: s.h, meta: s.meta };
-    s.at = [x, y];
-    x += s.w + 1;
-    rowH = Math.max(rowH, s.h);
-  }
-  const ac = document.createElement('canvas');
-  ac.width = AW;
-  ac.height = y + rowH;
-  const ag = ac.getContext('2d');
-  for (const s of sprites) ag.putImageData(new ImageData(s.px, s.w, s.h), s.at[0], s.at[1]);
-  return { png: ac.toDataURL('image/png'), frames, debugOut, ui };
+    const ac = document.createElement('canvas');
+    ac.width = AW;
+    ac.height = Math.max(1, y + rowH);
+    const ag = ac.getContext('2d');
+    for (const s of list) ag.putImageData(new ImageData(s.px, s.w, s.h), s.at[0], s.at[1]);
+    return { png: ac.toDataURL('image/png'), frames };
+  };
+  const atlas = pack(sprites, 1024, 1);
+  // icones com 2 px de folga: o navegador nao puxa a cor do vizinho ao ampliar
+  const iconSheet = icons.length ? pack(icons, 512, 2) : null;
+  return { png: atlas.png, frames: atlas.frames, debugOut, ui, icons: iconSheet };
 }
 
 /* ---------------------------------------------------------------- no node */
@@ -646,6 +658,28 @@ writeFileSync(
 );
 mkdirSync(join(ROOT, 'public/ui'), { recursive: true });
 for (const [n, u] of Object.entries(res.ui)) writeFileSync(join(ROOT, 'public/ui', `${n}.png`), b64(u));
+if (res.icons) {
+  const png = b64(res.icons.png);
+  writeFileSync(join(ROOT, 'public/ui/icons.png'), png);
+  const ib = Object.keys(res.icons.frames)
+    .sort()
+    .map((n) => {
+      const f = res.icons.frames[n];
+      return `  '${n}': [${f.x}, ${f.y}, ${f.w}, ${f.h}],`;
+    });
+  // largura e altura do PNG ficam no cabecalho IHDR
+  const size = [png.readUInt32BE(16), png.readUInt32BE(20)];
+  writeFileSync(
+    join(ROOT, 'src/ui/iconAtlas.ts'),
+    `// Gerado por scripts/sprites.mjs a partir de art/sheets. Nao editar a mao.\n` +
+      `/** Icones do HTML em public/ui/icons.png: [x, y, largura, altura]. */\n` +
+      `export const ICONS: Readonly<Record<string, readonly [number, number, number, number]>> = {\n${ib.join('\n')}\n};\n\n` +
+      `/** Tamanho da folha de icones. */\n` +
+      `export const ICONS_SIZE: readonly [number, number] = [${size.join(', ')}];\n\n` +
+      `/** Muda a cada folha nova (vai no endereco da imagem). */\n` +
+      `export const ICONS_VERSION = '${createHash('sha1').update(png).digest('hex').slice(0, 10)}';\n`,
+  );
+}
 if (DEBUG) {
   mkdirSync(DEBUG, { recursive: true });
   for (const [f, u] of Object.entries(res.debugOut)) writeFileSync(join(DEBUG, f.replace('.jpg', '.png')), b64(u));

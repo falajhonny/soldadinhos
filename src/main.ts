@@ -24,7 +24,7 @@ import { Music } from './audio/music';
 import { Controls } from './ui/gbaControls';
 import { Hud } from './ui/hud';
 import { playIntro } from './ui/intro';
-import { Menu, enemySquad, injuredFor, toMatchConfig, unlockedRoles, type SquadChoice } from './ui/menu';
+import { Menu, enemySquad, injuredFor, toMatchConfig, unlockedRoles, type GainRow, type SquadChoice } from './ui/menu';
 import type { KidMood } from './ui/kidScene';
 import { applyLayout, currentLayout, setPreferred, type Layout } from './ui/layout';
 import { list, t } from './i18n';
@@ -610,6 +610,8 @@ class App {
       if (!u.alive) this.saveData.injured[u.role] = 1;
       this.lastGains.push({
         nome: `${ROLES[u.role].nome}`,
+        role: u.role,
+        rank: now.id,
         xp: gained,
         promo: now.id !== before.id ? now.id.toUpperCase() : null,
         ferido: !u.alive,
@@ -638,7 +640,7 @@ class App {
     return `<div class="act"><b>FIGURINHAS GANHAS</b></div><div class="stkgrid stkpack">${cards}</div>`;
   }
 
-  private lastGains: { nome: string; xp: number; promo: string | null; ferido: boolean }[] = [];
+  private lastGains: GainRow[] = [];
 
   /** Tela de resultado: a crianca comemora ou chora, titulo e texto do MVP, XP na campanha. */
   private async showResult(
