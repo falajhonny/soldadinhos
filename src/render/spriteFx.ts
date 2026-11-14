@@ -375,3 +375,14 @@ export function texSample(n: string, px: number, py: number, row: number, out: n
   out[2] = t.d[o + 2] ?? 0;
   return true;
 }
+
+/**
+ * Poeira subindo no pouso, desenhada ATRAS do soldado. O quadro `dust-land`
+ * traz uma silhueta lisa no meio: menor, ela fica escondida pelo soldado de
+ * verdade e so a poeira dos lados aparece. t = quadros desde o pouso.
+ */
+export function drawLandDust(g: CanvasRenderingContext2D, X: number, Y: number, t: number, team: number, facing: number): boolean {
+  if (!spritesReady()) return false;
+  const k = Math.min(1, t / 16);
+  return drawSprite(g, 'dust-land', X, Y + 1, { tint: teamTint(team), flip: facing < 0, scale: 0.7 + k * 0.25, alpha: 1 - k });
+}
