@@ -39,7 +39,7 @@ npm run coverage   # testes do núcleo com cobertura (relatório em coverage/)
 npm run test:e2e   # testes de navegador (Playwright)
 npm run lint       # ESLint com regras que usam tipos
 npm run format     # Prettier
-node scripts/make-icons.mjs   # regera os ícones do PWA
+node scripts/make-icons.mjs   # regera favicon e ícones do PWA (art/icon/soldado-rosto.jpg)
 node scripts/shot.mjs         # capturas de tela do jogo rodando
 ```
 
@@ -119,8 +119,8 @@ Três consequências práticas:
 - **Terreno destrutível por região suja.** O núcleo marca o retângulo alterado em `world.dirty`; o
   render repinta só ele com `putData` e sobe só ele para a GPU.
 - **Pixel art sem arquivo de imagem.** Cada soldado é desenhado pixel a pixel num canvas 40x40, com
-  as paletas da especificação. O favicon e os ícones do PWA também são gerados por código
-  (`node scripts/make-icons.mjs`).
+  as paletas da especificação. O favicon e os ícones do PWA saem do rosto do soldado de bazuca
+  (`art/icon/soldado-rosto.jpg`, `node scripts/make-icons.mjs`).
 
 ## Campanha, mesa de jantar e álbum
 
@@ -221,12 +221,20 @@ nomes de cada folha ficam em `art/sheets.json`.
 | `crianca-rosto.jpg` | Rosto atrás da cerca. As órbitas e as sobrancelhas da folha são apagadas no recorte; olhos e boca vêm da folha de expressões. Fica menor e puxado para o azul do céu, como na referência `art/ref/quintal-referencia.jpg`. |
 | `crianca-expressoes.jpg` | 8 pares de olhos e 8 bocas, montados por humor: parado (olha para onde vai o tiro, pisca, às vezes mostra a língua), feliz, gargalhada no fim, espanto, tenso, triste e assobiando na marcha da arrumação. |
 | `maos.jpg` | Pegando o soldadinho (o soldadinho verde da folha é apagado: a mão segura a unidade de verdade), aberta, esguicho da enchente e joinha. A manga da folha é curta, então cada mão ganha uma manga listrada feita por código: sai do punho na direção do braço, dobra o cotovelo e sobe reta até fora da tela. Vindo da esquerda, a mão espelha. |
-| `interface2.jpg` | Barra de força e moldura do minimapa (no atlas). Caixa de diálogo, cartões, caixa escura, barra de vida, medidor e seta do vento, seta vermelha, relógio e faixa de anúncio viram PNGs em `public/ui/` e entram como `border-image` no CSS. |
+| `interface2.jpg` | Barra de força e moldura do minimapa (no atlas). Caixa de diálogo, cartões, caixa escura, barra de vida, medidor e seta do vento, seta vermelha e relógio viram PNGs em `public/ui/` e entram como `border-image` no CSS. |
+| `retratos.jpg` | Retrato normal e "em ação" das 8 funções: cartões da partida, escolha do esquadrão e XP da campanha. |
+| `icones-itens.jpg` | Arma de cada cartão e os itens da mochila (paraquedas, mochila a jato, pá, peças). |
+| `insignias.jpg` | Doutrinas, patentes e a estrela da vitória. |
 
 O pipeline ganhou opções por folha: `boxes` com `notrim` (o quadro guarda o tamanho da caixa, para o
 encaixe ficar conhecido), `key` (cor de fundo extra, como a pele atrás dos olhos), `recolor` (pinta
 uma região antes do recorte; `'h'` mistura as cores dos lados), `erase` (apaga uma região) e
-`out: 'ui'` (grava PNGs avulsos em vez de pôr no atlas).
+`out: 'ui'` (grava PNGs avulsos em vez de pôr no atlas), `out: 'icons'` (junta os ícones do HTML em
+`public/ui/icons.png` e gera `src/ui/iconAtlas.ts`; `src/ui/icons.ts` monta o HTML de cada um) e
+`nogray` (folha só com fundo magenta: o cinza claro é desenho, não fundo).
+
+As mensagens da partida (`src/ui/hud.ts`, `stepBanner`) ficam embaixo, logo acima da água: no
+máximo duas na tela, translúcidas, para não tapar a mira.
 
 Para trocar um desenho, edite a folha em `art/sheets/`, rode `npm run sprites` e confira com
 `node scripts/sprites.mjs --debug <pasta>`, que grava uma prancha de cada folha com o recorte.

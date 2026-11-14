@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DIRT, GRASS, STEEL } from '../../src/data/materials';
 import { FRAMES } from '../../src/render/spriteAtlas';
+import { ICONS, ICONS_SIZE } from '../../src/ui/iconAtlas';
 import { recolor, spriteMeta, spriteSize, spritesReady } from '../../src/render/sprites';
 import {
   drawBuildGhost,
@@ -160,8 +161,14 @@ describe('atlas de sprites', () => {
   it('a folha de origem de cada desenho esta no projeto', () => {
     type Box = [string, number, number, number, number];
     const cfg = JSON.parse(readFileSync('art/sheets.json', 'utf8')) as { sheets: { file: string; out?: string; names?: (string | null)[][]; boxes?: Box[]; raw?: Box[] }[] };
+    const icons: string[] = [];
     const names = cfg.sheets.flatMap((s) => {
       expect(readFileSync(`art/sheets/${s.file}`).length).toBeGreaterThan(1000);
+      // icones do HTML: todos numa folha so (public/ui/icons.png)
+      if (s.out === 'icons') {
+        icons.push(...[...(s.names ?? []).flat(), ...(s.boxes ?? []).map((b) => b[0])].filter((n): n is string => !!n));
+        return [];
+      }
       // pecas da interface HTML viram PNG proprio em public/ui, fora do atlas
       if (s.out) {
         for (const b of s.boxes ?? []) expect(pngSize(`public/ui/${b[0]}.png`).w).toBeGreaterThan(0);
@@ -171,5 +178,12 @@ describe('atlas de sprites', () => {
     });
     expect(new Set(names).size).toBe(names.length);
     expect(Object.keys(FRAMES).sort()).toEqual([...names].sort());
+    expect(Object.keys(ICONS).sort()).toEqual([...icons].sort());
+    const [iw, ih] = ICONS_SIZE;
+    expect(pngSize('public/ui/icons.png')).toEqual({ w: iw, h: ih });
+    for (const [x, y, w, h] of Object.values(ICONS)) {
+      expect(x + w).toBeLessThanOrEqual(iw);
+      expect(y + h).toBeLessThanOrEqual(ih);
+    }
   });
 });
