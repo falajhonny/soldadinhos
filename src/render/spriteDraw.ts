@@ -43,8 +43,6 @@ export interface PoseInfo {
   dig?: number | null;
   /** Radio escolhendo o alvo: angulo ate la (graus). */
   targetAng?: number | null;
-  /** Quadros desde que pousou de um salto/paraquedas. */
-  landT?: number;
 }
 
 /** Braco de cada funcao: parado e atirando. */
@@ -115,11 +113,6 @@ export function drawSoldier(g: CanvasRenderingContext2D, u: SoldierLook, p: Pose
   }
   if (u.alive && u.cheer > 0) {
     body(g, 'x-salute', tint);
-    return true;
-  }
-  // acabou de pousar: a poeira sobe em volta
-  if (u.alive && !u.para && (p.landT ?? 99) < 12) {
-    body(g, 'dust-land', tint);
     return true;
   }
   if (u.alive && p.dig != null) {
