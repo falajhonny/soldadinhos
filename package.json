@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,json}\" \"tests/**/*.ts\"",
-    "cap:sync": "cap sync"
+    "cap:sync": "cap sync",
+    "sprites": "node scripts/sprites.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.4"
