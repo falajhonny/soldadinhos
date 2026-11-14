@@ -32,6 +32,8 @@ export interface SoldierLook {
 
 /** O que muda o desenho e vem da partida. */
 export interface PoseInfo {
+  /** Tem colega ferido perto (o medico se abaixa com a maleta). */
+  nearHurt?: boolean;
   active: boolean;
   fired: boolean;
   charging: boolean;
@@ -43,8 +45,6 @@ export interface PoseInfo {
   dig?: number | null;
   /** Radio escolhendo o alvo: angulo ate la (graus). */
   targetAng?: number | null;
-  /** Quadros desde que pousou de um salto/paraquedas. */
-  landT?: number;
 }
 
 /** Braco de cada funcao: parado e atirando. */
@@ -117,11 +117,6 @@ export function drawSoldier(g: CanvasRenderingContext2D, u: SoldierLook, p: Pose
     body(g, 'x-salute', tint);
     return true;
   }
-  // acabou de pousar: a poeira sobe em volta
-  if (u.alive && !u.para && (p.landT ?? 99) < 12) {
-    body(g, 'dust-land', tint);
-    return true;
-  }
   if (u.alive && p.dig != null) {
     bodyArm(g, r, 'arm-shovel', -30 + Math.sin(p.dig) * 35, tint);
     return true;
@@ -138,6 +133,7 @@ export function drawSoldier(g: CanvasRenderingContext2D, u: SoldierLook, p: Pose
   // depois do tiro: pose de quem acabou de agir
   if (still && p.active && p.fired && !u.anim) {
     if (r === 'grenade') bodyArm(g, r, 'arm-empty', -40, tint);
+    else if (r === 'medic') body(g, 'x-medic', tint);
     else if (r === 'radio') body(g, 'x-headset', tint);
     else if (FRAMES[`${r}-act`]) body(g, `${r}-act`, tint);
     else body(g, `${r}-idle`, tint);
@@ -150,6 +146,16 @@ export function drawSoldier(g: CanvasRenderingContext2D, u: SoldierLook, p: Pose
   }
   if (still && p.active && !p.fired && r === 'engineer') {
     bodyArm(g, r, 'arm-wrench', -20 + Math.sin(p.frameN * 0.15) * 25, tint);
+    return true;
+  }
+  // fuzileiro de vigia com a mira baixa: deitado no chao
+  if (still && !p.active && r === 'rifle' && u.guard && Math.abs(u.guard.aim) < 15) {
+    body(g, 'x-prone', tint);
+    return true;
+  }
+  // medico parado perto de colega ferido: com a maleta pronta
+  if (still && !p.active && r === 'medic' && p.nearHurt && !u.anim) {
+    body(g, 'x-medic', tint);
     return true;
   }
   const arm = ARMS[r];
@@ -198,6 +204,41 @@ export function drawVehicleUnit(g: CanvasRenderingContext2D, u: SoldierLook, loa
     drawSprite(g, n, 0, 1, { tint, scale: 0.75 });
     return true;
   }
+  if (u.role === 'mortar') {
+    // guarnicao de dois: o tubo cospe fogo e fumaca ao atirar
+    const kick = u.recoil > 0 ? 1 : 0;
+    drawSprite(g, 'x-mortar', 0, 1 + kick, { tint });
+    if (u.recoil > 0 && u.alive) {
+      drawSprite(g, 'fx-flash', -2, -16, { ax: 0, ay: 14, rot: -Math.PI / 2.6, scale: 0.4 });
+      drawSprite(g, 'smoke-s', -3, -18, { scale: 0.5, alpha: 0.7 });
+    }
+    return true;
+  }
+  if (u.role === 'moto') {
+    // moto: chacoalha andando e o piloto atira de cima
+    const bump = u.moving ? Math.floor(u.hop * 3) % 2 : 0;
+    drawSprite(g, 'x-moto', 0, 1 - bump, { tint, scale: 0.9 });
+    if (u.recoil > 0 && u.alive) drawSprite(g, 'fx-flash', 9, -14, { ax: 0, ay: 14, scale: 0.25 });
+    if (u.moving && u.alive) drawSprite(g, `fx-gas${1 + ((frameN >> 3) % 3)}`, -11, -3, { scale: 0.3, alpha: 0.6 });
+    return true;
+  }
+  if (u.role === 'cannon') {
+    // canhao: recua no tiro, com clarao e fumaca na boca
+    drawSprite(g, 'x-cannon', -u.recoil, 1, { tint });
+    if (u.recoil > 1 && u.alive) {
+      const a = (-u.aim * Math.PI) / 180;
+      drawSprite(g, 'fx-flash', 15 + Math.cos(a) * 3, -9 + Math.sin(a) * 3, { ax: 0, ay: 14, rot: a, scale: 0.4 });
+      drawSprite(g, 'smoke-m', 12, -12, { scale: 0.5, alpha: 0.6 });
+    }
+    return true;
+  }
+  if (u.role === 'mg') {
+    // metralhadora no tripe: o cano treme e solta clarao a cada tiro
+    const kick = u.recoil > 0 ? (Math.floor(frameN / 2) % 2 ? -1 : 0) : 0;
+    drawSprite(g, 'x-mg', kick, 1, { tint });
+    if (u.recoil > 0 && u.alive && frameN % 4 < 2) drawSprite(g, 'fx-flash', 16 + kick, -13, { ax: 0, ay: 14, scale: 0.32 });
+    return true;
+  }
   return false;
 }
 
@@ -205,6 +246,11 @@ export function drawVehicleUnit(g: CanvasRenderingContext2D, u: SoldierLook, loa
 export function drawBuildGhost(g: CanvasRenderingContext2D, kind: string, X: number, Y: number, facing: number, team: number, alpha: number): boolean {
   if (!spritesReady()) return false;
   if (kind === 'sand') return drawSprite(g, 'trench-front', X, Y + 1, { scale: 0.45, alpha });
+  if (kind === 'mortar' || kind === 'mg') return drawSprite(g, kind === 'mg' ? 'x-mg' : 'x-mortar', X, Y + 1, { flip: facing < 0, tint: teamTint(team), alpha });
+  if (kind === 'moto' || kind === 'cannon') return drawSprite(g, kind === 'moto' ? 'x-moto' : 'x-cannon', X, Y + 1, { flip: facing < 0, tint: teamTint(team), scale: kind === 'moto' ? 0.9 : 1, alpha });
+  if (kind === 'ladder') return drawSprite(g, 'i-ladder', X, Y + 1, { scale: 1.6, alpha });
+  if (kind === 'bridge') return drawSprite(g, 'plank', X, Y + 2, { flip: facing < 0, ax: facing < 0 ? 86 : 0, scale: 0.55, alpha });
+  if (kind === 'hedgehog') return drawSprite(g, 'x-hedgehog', X, Y + 1, { scale: 1.1, alpha });
   if (kind === 'sub') return drawSprite(g, 'sub', X, Y + 1, { flip: facing < 0, tint: teamTint(team), scale: 0.75, alpha });
   return drawSprite(g, 'truck-build', X, Y + 1, { flip: facing < 0, tint: teamTint(team), alpha });
 }

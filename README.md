@@ -16,7 +16,7 @@ funcionam. O que falta para a paridade total está em [DECISIONS.md](DECISIONS.m
 
 | Item | Valor |
 | --- | --- |
-| Testes de núcleo (Vitest) | 361 passando, incluindo partidas completas em todos os mapas e modos |
+| Testes de núcleo (Vitest) | 375 passando, incluindo partidas completas em todos os mapas e modos |
 | Cobertura do núcleo (`src/core`) | 98,9% instruções, 96,2% desvios, 100% funções, 99,5% linhas |
 | Navegador (Playwright) | 8 passando: partida de 10 turnos, abertura, colete, Porta-aviões, música, álbum e campanha |
 | Typecheck e lint | limpos |
@@ -156,6 +156,31 @@ usados pela mochila (L).
 
 Os números ficam em `src/data/items.ts`; as regras, em `stepFlight` e `stepDig` (`src/core/world.ts`).
 
+## Trincheira: morteiro, metralhadora, ouriço e mais
+
+O engenheiro tem dez projetos (▲ ▼ troca): sacos de areia, lança-míssil, submarino e os de trincheira abaixo.
+
+| Projeto | Custo | O que faz |
+| --- | --- | --- |
+| Morteiro | 1 🔧, um vivo por time | Fica fixo no chão e não anda nem pula. Mira só para o alto (40° a 88°). Segure A: a granada sobe alto e cai quase reta, por cima de sacos de areia e paredes. Explosão média. |
+| Metralhadora | 1 🔧, uma viva por time | Fica fixa no tripé e mira de −25° a 45°. A: rajada de 6 tiros. No turno do inimigo ela vigia sozinha a mira que ficou e atira em quem se mexer. |
+| Ouriço de aço | grátis | Crava um X de aço na frente do engenheiro. Tanque e soldado não passam; explosão que rompe aço abre caminho. |
+| Escada | grátis | Encostada na parede da frente (até 40 px). Andando contra a parede, o soldado sobe. Explosão perto derruba. |
+| Ponte de tábua | grátis | Na beira do buraco: tábua de madeira de até 48 px. Pega fogo e quebra como madeira. |
+| Moto | 1 🔧, uma viva por time | Veículo rápido: anda quase 3 vezes mais longe com o combustível. A: rajada de 3 tiros. |
+| Canhão | 1 🔧, um vivo por time | Fixo, mira de −10° a 35°. Segure A: bala rápida e reta. |
+
+Nos mapas também há obstáculos que quebram: cones no quintal (caem com qualquer tiro) e castelos de areia na caixa de
+areia (aguentam mais e bloqueiam tiro). Poses novas: o fuzileiro de vigia com a mira baixa fica deitado, e o médico
+se abaixa com a maleta perto de colega ferido e depois de atirar o kit.
+
+A guarnição do morteiro e da metralhadora fica meio exposta: bala tira 60% do dano (nos outros veículos, 25%).
+Destruídos, explodem e o destroço fica pegando fogo e soltando fumaça. A CPU também monta e usa os três.
+O desenho de cada um vem das folhas (`x-mortar`, `x-mg`, `x-hedgehog`, `x-moto`, `x-cannon`, `i-ladder`, `plank`,
+`cone`, `castle`, `x-prone`, `x-medic`); a ponte também pega o desenho da tábua; o aço do ouriço tem o contorno do
+desenho, então o que a explosão arranca some do desenho também. Regras em `build` e `buildHedgehog`
+(`src/core/world.ts`); testes em `tests/core/trench.test.ts`.
+
 ## Arte desenhada à mão (sprites)
 
 Soldados, braços com cada arma, tanque, caminhão lança-míssil, submarino, avião, paraquedas, caixas,
@@ -182,6 +207,8 @@ nomes de cada folha ficam em `art/sheets.json`.
   novas mantêm a paleta delas; nelas só o queimado e a lama usam o desenho.
 - Submarino lança míssil (quadro próprio), afunda quando destruído e mostra o periscópio enterrado;
   tanque recua o cano com clarão, solta fumaça do escapamento, fumega quebrado e aparece enterrado.
+- Morteiro com dois soldados (clarão e fumaça no tubo), metralhadora no tripé (clarão a cada tiro) e
+  ouriço de aço; veículo destruído fica pegando fogo.
 - Avião abre a porta antes de soltar a carga, tem sombra no chão; o bombardeiro sai pegando fogo ao
   passar pelo antiaéreo. Paraquedista de fuzil, caixa de paraquedas e paraquedas murcho no chão.
 - O teste `tests/render/sprites.test.ts` falha se algum quadro do atlas não for usado pelo desenho.

@@ -71,7 +71,7 @@ export interface TankSpawn {
   readonly broken?: boolean;
 }
 
-export type PropType = 'bucket' | 'barrel' | 'block';
+export type PropType = 'bucket' | 'barrel' | 'block' | 'cone' | 'castle';
 
 export interface PropSpawn {
   readonly type: PropType;
@@ -218,6 +218,8 @@ const quintal: MapDef = {
     { type: 'barrel', x: 468 },
     { type: 'bucket', x: 240 },
     { type: 'block', x: 272 },
+    { type: 'cone', x: 120 },
+    { type: 'cone', x: 392 },
   ],
   flags: [14, 498],
 };
@@ -259,6 +261,8 @@ const caixaDeAreia: MapDef = {
     { type: 'bucket', x: 232 },
     { type: 'bucket', x: 300 },
     { type: 'barrel', x: 116 },
+    { type: 'castle', x: 404 },
+    { type: 'castle', x: 90 },
   ],
   flags: [22, 494],
 };
@@ -804,6 +808,10 @@ export const PROPS: Readonly<
   bucket: { w: 14, h: 12, hp: 999, crush: 40 },
   barrel: { w: 8, h: 10, hp: 15, crush: 20 },
   block: { w: 10, h: 9, hp: 30, crush: 22 },
+  /** Cone de transito: cai com qualquer tiro. */
+  cone: { w: 8, h: 12, hp: 10, crush: 6 },
+  /** Castelo de areia: escudo grande que desmancha. */
+  castle: { w: 18, h: 17, hp: 70, crush: 30 },
 };
 
 /** Estruturas. Especificacao secao 7. */

@@ -20,16 +20,16 @@ import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
-import { SCALE, spritesReady } from '../sprites';
+import { SCALE, spritePixels, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
-import { DECOR, addSfx, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawCombo, drawCrosshair, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
+import { DECOR, addSfx, drawLandDust, drawLadder, debrisFor, drawAASprite, drawArrow, drawBallSprite, drawBoomSprite, drawCanSprite, drawCarWreck, drawAimReticle, drawCombo, drawDecal, drawDecor, drawEye, drawFlagSprite, drawFlameJet, drawGroundFire, drawHeart, drawMarkSprite, drawMelt, drawPropSprite, drawSfxList, drawSmokeSprite, drawSprinklerSprite, drawTargetMark, drawTuft, drawWaves, stepSfx, texFor, texSample } from '../spriteFx';
 import { JETPACK, SHOVEL } from '../../data/items';
 import { BOSSES } from '../../data/bosses';
 import { aaCovering as coreAaCovering, isMarked as coreIsMarked } from '../../core/combat';
 import { activeUnit as coreActive, isCpu, startTurn } from '../../core/turns';
 import { muzzle as coreMuzzle, raycast as coreRaycast, makeProj as coreMakeProj, stepProj as coreStepProj } from '../../core/physics';
 import { launcherSpot as coreLauncherSpot, subSpot as coreSubSpot } from '../../core/ai';
-import { BLUEPRINTS, skipSetup as coreSkipSetup, step } from '../../core/world';
+import { BLUEPRINTS, HEDGE_H, HEDGE_W, skipSetup as coreSkipSetup, step } from '../../core/world';
 import type { World, FrameInput } from '../../core/types';
 import type { Audio } from '../../audio/sfx';
 import type { Controls } from '../../ui/gbaControls';
@@ -152,8 +152,27 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
         else if (m !== STEEL && m !== SAND && y < H - 1 && terr[i + W] === AIR) c = [c[0] - 30, c[1] - 30, c[2] - 20];
         if (m === STEEL && ((x > 0 && terr[i - 1] === AIR) || (y > 0 && terr[i - W] === AIR))) c = [60, 66, 74];
       }
+      // ourico de aco do engenheiro: o aco pega a cor do desenho x-hedgehog (atlas no dobro do jogo)
+      const hg = m === STEEL && tex && w.hedges ? w.hedges.find((h) => x >= h.x && x < h.x + HEDGE_W && y >= h.y && y < h.y + HEDGE_H + 6) : null;
+      const hp = hg ? spritePixels('x-hedgehog') : null;
+      const pk = !hg && m === WOOD && tex && w.planks ? w.planks.find((b) => x >= b.x0 && x <= b.x1 && y >= b.y && y < b.y + 3) : null;
+      const pp = pk ? spritePixels('plank') : null;
       for (let k = 0; k < 4; k++) {
         const px = 2 * x + (k & 1), py = 2 * y + (k >> 1), o = (py * TW + px) * 4;
+        if (pp) {
+          // tabua esticada no comprimento da ponte; 3 linhas do jogo = altura do meio da tabua
+          const sx = Math.min(pp.w - 1, Math.floor(((px - 2 * pk.x0) * pp.w) / (2 * (pk.x1 - pk.x0 + 1))));
+          const sy = Math.min(pp.h - 1, 3 + Math.floor(((py - 2 * pk.y) * (pp.h - 6)) / 6)), j = (sy * pp.w + sx) * 4;
+          const on = pp.d[j + 3] > 100;
+          d[o] = on ? pp.d[j] : 120; d[o + 1] = on ? pp.d[j + 1] : 80; d[o + 2] = on ? pp.d[j + 2] : 40; d[o + 3] = 255;
+          continue;
+        }
+        if (hp) {
+          const sx = px - 2 * hg.x, sy = py - 2 * hg.y, j = (sy * hp.w + sx) * 4;
+          const on = sx >= 0 && sy >= 0 && sx < hp.w && sy < hp.h && hp.d[j + 3] > 100;
+          d[o] = on ? hp.d[j] : 34; d[o + 1] = on ? hp.d[j + 1] : 70; d[o + 2] = on ? hp.d[j + 2] : 30; d[o + 3] = 255;
+          continue;
+        }
         const t = tx && texSample(tx.n, px, py, tx.row, c3);
         d[o] = t ? c3[0] : c[0]; d[o + 1] = t ? c3[1] : c[1]; d[o + 2] = t ? c3[2] : c[2]; d[o + 3] = 255;
       }
@@ -161,6 +180,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     tctx.putImageData(timg, 0, 0, x0 * 2, y0 * 2, (x1 - x0 + 1) * 2, (y1 - y0 + 1) * 2);
     miniDirty = true;
   }
+  function groundBelow(x, y) { x = Math.round(x); y = Math.floor(y); while (y < H && !terr[y * W + x]) y++; return y; }
   function surfaceAt(x) { x = clamp(Math.round(x), 0, W - 1); for (let y = 0; y < H; y++) if (terr[y * W + x]) return y; return H; }
   function groundAt(x) { x = clamp(Math.round(x), 0, W - 1); for (let y = 0; y < H; y++) { const m = terr[y * W + x]; if (m === DIRT || m === GRASS || m === TILE) return y; } return H; }
   let tufts = [], decor = [];
@@ -219,7 +239,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     let tAng = null;
     if (isAct && u.role === 'radio' && game.targetX) { const tX = game.targetX[u.team]; if (tX != null) tAng = Math.atan2((u.y - 16) - surfaceAt(tX), Math.abs(tX - u.x) + 1) * 180 / Math.PI; }
     const dig = w.dig && w.dig.uid === u.id ? (SHOVEL.frames - w.dig.t) * 0.5 : null;
-    const look = { active: isAct, fired: game.fired, charging: game.charging, power: game.power, frameN, outcome: outcomeOf(u), dig, targetAng: tAng, landT: u.landT ?? 99 };
+    const nearHurt = u.role === 'medic' && units.some((o) => o !== u && o.alive && o.team === u.team && !ROLES[o.role].vehicle && o.hp < o.max * 0.5 && Math.abs(o.x - u.x) < 28);
+    const look = { nearHurt, active: isAct, fired: game.fired, charging: game.charging, power: game.power, frameN, outcome: outcomeOf(u), dig, targetAng: tAng };
     if (drawSoldier(g, u, look)) return;
     g.translate(-14, -26); const P = PAL[u.team];
     const active = activeUnit() === u && !game.fired && (game.phase === 'aim' || game.phase === 'intro');
@@ -296,6 +317,24 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (drawVehicleUnit(g, u, loaded, frameN)) return;
     g.translate(-14, -26);
     const a = u.aim * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a);
+    if (u.role === 'moto') {
+      gell(g, 6, 22, 3, 3, '#141414'); gell(g, 22, 22, 3, 3, '#141414'); g.fillStyle = P.K; g.fillRect(6, 16, 16, 4); g.fillStyle = P.M; g.fillRect(7, 17, 14, 2);
+      g.fillStyle = P.K; g.fillRect(11, 8, 5, 9); g.fillStyle = P.M; g.fillRect(12, 9, 3, 7); g.fillStyle = P.L; g.fillRect(11, 6, 5, 3); g.fillStyle = '#404040'; g.fillRect(18, 12, 4, 1);
+      return;
+    }
+    if (u.role === 'cannon') {
+      gline(g, 15, 20, dx, dy, 0, 12 - u.recoil, '#2a2a2a', 3); gell(g, 12, 22, 4, 4, '#5a3a1a'); g.fillStyle = '#8a6a3a'; g.fillRect(12, 22, 1, 1);
+      g.fillStyle = P.K; g.fillRect(4, 18, 9, 4);
+      return;
+    }
+    if (u.role === 'mortar' || u.role === 'mg') {
+      // desenho simples sem o atlas: base, cano na mira e o atirador agachado
+      const mg = u.role === 'mg', px = mg ? 16 : 13, py = mg ? 19 : 22;
+      g.fillStyle = '#3a3a3a'; if (mg) { g.fillRect(13, 20, 1, 6); g.fillRect(16, 20, 1, 6); g.fillRect(19, 20, 1, 6); } else g.fillRect(8, 24, 11, 2);
+      gline(g, px, py, dx, dy, 0, mg ? 10 - u.recoil : 9, '#202020', mg ? 2 : 3);
+      g.fillStyle = P.K; g.fillRect(5, 15, 6, 11); g.fillStyle = P.M; g.fillRect(6, 16, 4, 9); g.fillStyle = P.L; g.fillRect(6, 13, 4, 3); g.fillStyle = P.K; g.fillRect(5, 12, 6, 2);
+      return;
+    }
     if (u.role === 'launcher') {
       const px = 12, py = 14; gline(g, px, py, dx, dy, -3, 10 - u.recoil, P.K, 3); gline(g, px, py, dx, dy, -2, 9 - u.recoil, P.D, 1); gline(g, px + dy, py - dx, dx, dy, -1, 8 - u.recoil, P.L, 1);
       if (loaded) { g.fillStyle = '#f0f0f0'; g.fillRect(Math.round(px + dx * 9), Math.round(py + dy * 9) - 1, 2, 2); g.fillStyle = '#d03030'; g.fillRect(Math.round(px + dx * 11), Math.round(py + dy * 11) - 1, 1, 2); }
@@ -587,6 +626,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const s of structs) drawAA(s, cx, cy);
     for (const t of tanks) drawTank(t, cx, cy);
     drawJets(cx, cy);
+    drawLadders(cx, cy);
     drawProps(cx, cy);
     drawGadgets(ctx, w, cx, cy, frameN);
     for (const c of crates) drawCrate(c, cx, cy);
@@ -1114,12 +1154,22 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     ctx.fillStyle = (alert ? frameN % 8 < 4 : frameN % 60 < 6) ? '#ff2020' : '#701010'; ctx.fillRect(X + 4, Y - 12, 1, 1);
     ctx.fillStyle = '#000'; ctx.fillRect(X - 7, Y - 19, 15, 3); ctx.fillStyle = s.hp > 22 ? (s.team ? '#e8c070' : '#70e060') : '#f05040'; ctx.fillRect(X - 6, Y - 18, Math.max(1, Math.round(13 * s.hp / 45)), 1);
   }
+  function drawLadders(cx, cy) {
+    for (const l of w.ladders ?? []) {
+      const X = Math.round(l.x - cx), Y = Math.round(l.y - cy);
+      if (X < -10 || X > VW + 10 || drawLadder(ctx, X, Y, l.h)) continue;
+      ctx.fillStyle = '#8a5a2a'; ctx.fillRect(X - 3, Y - l.h, 1, l.h + 1); ctx.fillRect(X + 2, Y - l.h, 1, l.h + 1);
+      for (let k = 2; k < l.h; k += 4) ctx.fillRect(X - 2, Y - k, 4, 1);
+    }
+  }
   function drawProps(cx, cy) {
     for (const q of props) {
       if (!q.alive) continue; const X = Math.round(q.x - cx), Y = Math.round(q.y - cy); if (X < -20 || X > VW + 20) continue;
       if (!propHp.has(q)) propHp.set(q, q.hp);
       if (drawPropSprite(ctx, q.type, X, Y, q.h || 12, q.hp < propHp.get(q) * 0.5)) continue;
       if (q.type === 'bucket') { ctx.fillStyle = '#7a1a1a'; ctx.fillRect(X - 7, Y - 12, 14, 13); ctx.fillStyle = '#e04040'; ctx.fillRect(X - 6, Y - 11, 12, 11); ctx.fillStyle = '#ff8080'; ctx.fillRect(X - 5, Y - 11, 2, 10); ctx.fillStyle = '#b02828'; ctx.fillRect(X - 7, Y - 12, 14, 2); ctx.strokeStyle = '#ffd040'; ctx.beginPath(); ctx.arc(X + .5, Y - 12, 6, Math.PI, 0); ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(X - 2, Y - 7, 4, 3); }
+      else if (q.type === 'cone') { ctx.fillStyle = '#f07020'; for (let k = 0; k < 11; k++) ctx.fillRect(X - Math.round(k / 3), Y - 11 + k, 1 + 2 * Math.round(k / 3), 1); ctx.fillStyle = '#fff'; ctx.fillRect(X - 1, Y - 7, 3, 1); ctx.fillStyle = '#303030'; ctx.fillRect(X - 4, Y, 9, 1); }
+      else if (q.type === 'castle') { ctx.fillStyle = '#c8a868'; ctx.fillRect(X - 9, Y - 11, 18, 12); ctx.fillRect(X - 9, Y - 15, 4, 4); ctx.fillRect(X + 5, Y - 15, 4, 4); ctx.fillRect(X - 2, Y - 17, 4, 6); ctx.fillStyle = '#806030'; ctx.fillRect(X - 1, Y - 5, 3, 6); }
       else if (q.type === 'barrel') { ctx.fillStyle = '#1a2a5a'; ctx.fillRect(X - 4, Y - 10, 8, 11); ctx.fillStyle = '#3a6ad0'; ctx.fillRect(X - 3, Y - 9, 6, 9); ctx.fillStyle = '#8ab0ff'; ctx.fillRect(X - 3, Y - 9, 1, 9); ctx.fillStyle = '#f0f0f0'; ctx.fillRect(X - 3, Y - 6, 6, 3); ctx.fillStyle = '#e04040'; ctx.fillRect(X - 1, Y - 6, 2, 3); ctx.fillStyle = '#ffd040'; ctx.fillRect(X + 1, Y - 10, 2, 2); ctx.fillRect(X + 2, Y - 8, 1, 1); }
       else { ctx.fillStyle = '#1a3a8a'; ctx.fillRect(X - 5, Y - 9, 10, 10); ctx.fillStyle = '#3a6ad0'; ctx.fillRect(X - 4, Y - 8, 8, 8); ctx.fillStyle = '#7aa0ff'; ctx.fillRect(X - 4, Y - 8, 8, 1); for (const o of [-3, 1]) { ctx.fillStyle = '#1a3a8a'; ctx.fillRect(X + o, Y - 11, 3, 2); ctx.fillStyle = '#7aa0ff'; ctx.fillRect(X + o, Y - 11, 2, 1); } }
     }
@@ -1145,6 +1195,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
       const P = PAL[u.team]; for (let i = -10; i <= 10; i++) { const h = Math.round(Math.sqrt(100 - i * i) * 0.55); ctx.fillStyle = (Math.floor((i + 10) / 4) % 2) ? P.L : P.M; ctx.fillRect(X + i, Y - 27 - h, 1, h + 1); } ctx.fillStyle = PAL[u.team].K; ctx.fillRect(X - 10, Y - 27, 21, 1);
     }
     if (!u.alive && u.melted && !ROLES[u.role].vehicle && drawMelt(ctx, X, Y, u.team)) return;
+    // poeira do pouso atras do soldado (o desenho do soldado continua o mesmo)
+    if (u.alive && (u.landT ?? 99) < 16 && !ROLES[u.role].vehicle) drawLandDust(ctx, X, Y, u.landT, u.team, u.facing);
     if (!paraWhole) {
     composeUnit(u);
     let img = u.c; if (u.burn > 0 && u.alive && frameN % 10 < 5) { u.wg.clearRect(0, 0, 80, 64); u.wg.drawImage(u.c, 0, 0); u.wg.globalCompositeOperation = 'source-atop'; u.wg.fillStyle = 'rgba(255,120,30,.45)'; u.wg.fillRect(0, 0, 80, 64); u.wg.globalCompositeOperation = 'source-over'; img = u.w; }
@@ -1153,6 +1205,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     let rot = u.tilt + (u.rotS || 0); let teeter = false;
     if (u.alive && u.grounded && !u.moving && !ROLES[u.role].vehicle && !u.para) { const l = solid(u.x - 2, u.y + 1), r = solid(u.x + 2, u.y + 1); if (l !== r && !solid(u.x + (l ? 3 : -3), u.y + 3)) { teeter = true; rot += Math.sin(frameN * 0.25) * 0.14 * (l ? 1 : -1); } }
     if (!u.alive && !ROLES[u.role].vehicle) { const k = Math.min(1, u.deadT / 22); rot = -(Math.PI / 2) * (k * k * (3 - 2 * k)); }
+    if (!u.alive && ROLES[u.role].vehicle && u.role !== 'sub' && (u.deadT ?? 0) < 900) { drawGroundFire(ctx, X - 4, Y, frameN, u.id, 0.4); drawGroundFire(ctx, X + 6, Y, frameN, u.id + 3, 0.32); if (frameN % 45 === u.id % 45) addSfx(sfxs, { seq: ['smoke-col'], x: u.x, y: u.y - 4, vy: -0.25, life: 80, anchor: 'b', scale: 0.4 }); }
     if (!u.alive && ROLES[u.role].vehicle) { ctx.globalAlpha = 0.6; ctx.filter = 'grayscale(1) brightness(.5)'; }
     ctx.save(); ctx.translate(X, Y + 1); ctx.scale(u.facing, 1); if (rot) ctx.rotate(rot);
     if (!u.alive) ctx.globalAlpha = Math.min(ctx.globalAlpha, 0.85); ctx.drawImage(img, -20, -26, 40, 32); ctx.restore(); ctx.globalAlpha = 1; ctx.filter = 'none';
@@ -1180,7 +1233,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     const act = activeUnit() === u && (game.phase === 'aim' || game.phase === 'intro');
     if (act) {
       const b = Math.round(Math.sin(frameN / 8) * 2); if (!drawArrow(ctx, X, Y - 26 + b)) { ctx.fillStyle = '#ff3030'; ctx.fillRect(X - 2, Y - 30 + b, 5, 1); ctx.fillRect(X - 1, Y - 29 + b, 3, 1); ctx.fillRect(X, Y - 28 + b, 1, 1); }
-      if (u.role !== 'radio' && u.role !== 'engineer' && !game.fired && !game.paraMode) { const wob = game.shaken ? Math.sin(frameN * 0.3) * 4 : 0; const m = muzzle(u, u.facing, u.aim + wob, 24); const c1 = Math.round(m.x - cx), c2 = Math.round(m.y - cy) - hop; if (!drawCrosshair(ctx, c1, c2)) { ctx.fillStyle = '#ff2020'; ctx.fillRect(c1 - 2, c2, 2, 1); ctx.fillRect(c1 + 1, c2, 2, 1); ctx.fillRect(c1, c2 - 2, 1, 2); ctx.fillRect(c1, c2 + 1, 1, 2); } }
+      if (u.role !== 'radio' && u.role !== 'engineer' && !game.fired && !game.paraMode) { const wob = game.shaken ? Math.sin(frameN * 0.3) * 4 : 0; const m = muzzle(u, u.facing, u.aim + wob, 24); const c1 = Math.round(m.x - cx), c2 = Math.round(m.y - cy) - hop; const m0 = muzzle(u, u.facing, u.aim + wob, 8); drawAimReticle(ctx, c1, c2, frameN, m0.x - cx, m0.y - cy - hop); }
       if (u.role === 'sniper' && !game.fired && !isCPU(game.cur)) {
         const m = muzzle(u, u.facing, u.aim, 16); const h = raycast(m.x, m.y, m.dx, m.dy, 430, u.id); ctx.fillStyle = 'rgba(255,40,40,.7)'; const L = Math.hypot(h.x - m.x, h.y - m.y);
         for (let t = 0; t < L; t += 3) ctx.fillRect(Math.round(m.x + m.dx * t - cx), Math.round(m.y + m.dy * t - cy), 1, 1); ctx.fillStyle = '#ff2020'; ctx.fillRect(Math.round(h.x - cx) - 1, Math.round(h.y - cy) - 1, 2, 2);
@@ -1189,6 +1242,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
         const b2 = BP[u.bp];
         if (b2 === 'sand' && drawBuildGhost(ctx, 'sand', Math.round(u.x + u.facing * 9 - cx), Y, u.facing, u.team, frameN % 20 < 10 ? 0.75 : 0.5)) { /* sacos de areia */ }
         else if (b2 === 'sand') { const x0 = Math.round(u.x + u.facing * 7 - cx); ctx.fillStyle = 'rgba(200,170,110,.45)'; ctx.fillRect(u.facing > 0 ? x0 : x0 - 3, Y - 15, 4, 15); }
+        else if (b2 === 'ladder' || b2 === 'bridge') { const gx = Math.round(u.x + u.facing * (b2 === 'ladder' ? 8 : 6) - cx); if (!drawBuildGhost(ctx, b2, gx, b2 === 'bridge' ? Y + 1 : Y, u.facing, u.team, frameN % 20 < 10 ? 0.75 : 0.45)) { ctx.fillStyle = 'rgba(200,150,90,.6)'; if (b2 === 'ladder') ctx.fillRect(gx - 2, Y - 16, 4, 16); else ctx.fillRect(u.facing > 0 ? gx : gx - 24, Y + 1, 24, 3); } }
+        else if (b2 === 'hedgehog') { const hx = Math.round(u.x + u.facing * 13 - cx); if (!drawBuildGhost(ctx, 'hedgehog', hx, Math.round(groundBelow(u.x + u.facing * 13, u.y - 18) - cy), u.facing, u.team, frameN % 20 < 10 ? 0.75 : 0.45)) { ctx.strokeStyle = 'rgba(160,170,180,.8)'; ctx.beginPath(); ctx.moveTo(hx - 6, Y - 10); ctx.lineTo(hx + 6, Y); ctx.moveTo(hx + 6, Y - 10); ctx.lineTo(hx - 6, Y); ctx.stroke(); } }
         else {
           const sp = b2 === 'sub' ? subSpot(u) : launcherSpot(u);
           if (sp && drawBuildGhost(ctx, b2, Math.round(sp.x - cx), Math.round(sp.y - cy), u.facing, u.team, frameN % 20 < 10 ? 0.7 : 0.45)) drawNum('+', Math.round(sp.x - cx), Math.round(sp.y - cy) - 20, '#80e0ff');
@@ -1204,7 +1259,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   function drawTankHUD(cx, cy) {
     const u = activeUnit(); if (!u || !u.inTank || game.fired || game.phase !== 'aim') return; const t = u.inTank; const m = tankMuzzle(t); const X = Math.round(t.x - cx), Y = Math.round(t.y - cy);
     const c1 = Math.round(m.x + m.dx * 18 - cx), c2 = Math.round(m.y + m.dy * 18 - cy); ctx.fillStyle = '#ff2020';
-    if (!drawCrosshair(ctx, c1, c2)) { ctx.fillRect(c1 - 2, c2, 2, 1); ctx.fillRect(c1 + 1, c2, 2, 1); ctx.fillRect(c1, c2 - 2, 1, 2); ctx.fillRect(c1, c2 + 1, 1, 2); }
+    drawAimReticle(ctx, c1, c2, frameN, m.x - cx, m.y - cy);
     const b = Math.round(Math.sin(frameN / 8) * 2); if (!drawArrow(ctx, X, Y - 34 + b)) { ctx.fillStyle = '#ff2020'; ctx.fillRect(X - 2, Y - 38 + b, 5, 1); ctx.fillRect(X - 1, Y - 37 + b, 3, 1); ctx.fillRect(X, Y - 36 + b, 1, 1); }
     if (game.charging) { ctx.fillStyle = '#000'; ctx.fillRect(X - 10, Y - 44, 21, 4); const wd = Math.round(19 * game.power); for (let i = 0; i < wd; i++) { ctx.fillStyle = i < 7 ? '#60e060' : i < 13 ? '#f8d030' : '#f04030'; ctx.fillRect(X - 9 + i, Y - 43, 1, 2); } }
     if (!isCPU(game.cur)) { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(X - 8, Y + 3, 17, 2); ctx.fillStyle = '#60c0ff'; ctx.fillRect(X - 8, Y + 3, Math.round(17 * Math.min(1, game.fuel / FUEL)), 2); }

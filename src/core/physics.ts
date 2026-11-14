@@ -90,6 +90,11 @@ export function walkStep(w: World, body: Body, dir: 1 | -1): boolean {
   return false;
 }
 
+/** Esta encostado numa escada do engenheiro? */
+export function onLadder(w: World, u: Pick<Unit, 'x' | 'y'>): boolean {
+  return !!w.ladders?.some((l) => Math.abs(u.x - l.x) <= 5 && u.y <= l.y + 1 && u.y >= l.y - l.h - 1);
+}
+
 /** Atrito do chao conforme o clima. */
 export function groundFriction(w: World): number {
   return w.weather === 'chuva' ? FRICTION_RAIN : FRICTION_DRY;
@@ -206,6 +211,10 @@ export function stepProj(w: World, p: Projectile, wind: number): ProjStep {
     p.vy += G * 0.5;
   } else if (p.type === 'tshell') {
     p.vy += G * 0.6;
+  } else if (p.type === 'mshell') {
+    // granada de morteiro: sobe alto e cai quase reta, o vento empurra pouco
+    p.vy += G * 0.75;
+    p.vx += wind * 0.012 * p.wm;
   } else {
     // missil aereo do radio: cai reto, acelerando ate 5,5
     p.vy = Math.min(p.vy + 0.1, 5.5);
@@ -476,7 +485,7 @@ export function stepUnit(
     return;
   }
 
-  const g = onGround(w, u.x, u.y, u.hw);
+  const g = onGround(w, u.x, u.y, u.hw) || (u.alive && onLadder(w, u));
   if (g && u.vy >= 0) {
     u.grounded = true;
     u.vy = 0;

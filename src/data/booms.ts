@@ -22,7 +22,9 @@ export type BoomId =
   | 'trap'
   | 'barrel'
   | 'tankboom'
-  | 'jet';
+  | 'jet'
+  | 'mortar'
+  | 'cannon';
 
 export const BOOMS: Readonly<Record<BoomId, BoomDef>> = {
   /** Granada do granadeiro. */
@@ -47,4 +49,8 @@ export const BOOMS: Readonly<Record<BoomId, BoomDef>> = {
   tankboom: { r: 16, dmg: 30, steel: false },
   /** Missil do caca do porta-avioes. */
   jet: { r: 26, dmg: 75, steel: true },
+  /** Granada do morteiro. */
+  mortar: { r: 16, dmg: 44, steel: false },
+  /** Bala do canhao fixo. */
+  cannon: { r: 14, dmg: 40, steel: false },
 };

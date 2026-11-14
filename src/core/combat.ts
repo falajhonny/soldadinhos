@@ -36,7 +36,7 @@ import { BOSSES, BOSS_HITS, BOSS_TEAM } from '../data/bosses';
 import { bossCenter, bossDist, liveBoss } from './bossBody';
 
 /** Armas pesadas: o que acerta em cheio o robo com a blindagem aberta. */
-const HEAVY: readonly string[] = ['bazooka', 'launcher', 'radio', 'tank', 'sub'];
+const HEAVY: readonly string[] = ['bazooka', 'launcher', 'radio', 'tank', 'sub', 'mortar'];
 
 /**
  * Dano no chefe. O Robo de Pilha tem blindagem: fechada, quase nada passa e so
@@ -143,7 +143,8 @@ export function effectiveness(
   if (!ROLES[target.role].vehicle || !src.kind) return { mul: 1, banner: null };
   let eff = 1;
   if (src.kind === 'bullet') {
-    eff = target.role === 'launcher' ? 1.5 : 0.25;
+    // pneu do lanca-missil fura; a guarnicao do morteiro e da metralhadora fica meio exposta
+    eff = target.role === 'launcher' ? 1.5 : target.role === 'mortar' || target.role === 'mg' ? 0.6 : 0.25;
   } else if (src.role && ['bazooka', 'launcher', 'tank', 'sub'].includes(src.role)) {
     eff = 1.5;
   } else if (src.role === 'grenade' && target.role === 'sub') {
@@ -406,7 +407,7 @@ export function propHurt(w: World, index: number, raw: number, vx: number, vy: n
     w.delayed.push({ t: 4, x: q.x, y: q.y - 5, boom: 'barrel', banner: 'BARRIL DE TINTA!', paint: true });
   } else {
     for (let i = 0; i < 14; i++) {
-      part(w, q.x, q.y - 4, rand(-2, 2), rand(-3, -1), q.type === 'block' ? [60, 110, 220] : [220, 60, 60], rand(200, 400), G, 1, 4);
+      part(w, q.x, q.y - 4, rand(-2, 2), rand(-3, -1), q.type === 'block' ? [60, 110, 220] : q.type === 'castle' ? [214, 184, 124] : q.type === 'cone' ? [240, 120, 30] : [220, 60, 60], rand(200, 400), G, 1, 4);
     }
   }
 }
@@ -521,6 +522,9 @@ export function explode(w: World, x: number, y: number, boomId: BoomId, src: Dam
     emit(w, { kind: 'sfx', name: 'boom', arg: 12 });
     if (T && s.team !== T.team) cheer(w, T.team);
   }
+
+  // escada perto da explosao cai
+  if (w.ladders) w.ladders = w.ladders.filter((l) => Math.hypot(l.x - x, Math.max(0, Math.abs(l.y - l.h / 2 - y) - l.h / 2)) > R * 0.6);
 
   for (let i = 0; i < w.props.length; i++) {
     const q = w.props[i];

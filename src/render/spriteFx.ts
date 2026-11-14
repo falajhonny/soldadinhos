@@ -191,6 +191,51 @@ export function drawCrosshair(g: CanvasRenderingContext2D, X: number, Y: number)
   return mid(g, 'crosshair', X + 0.5, Y + 0.5, 0.5);
 }
 
+/**
+ * Mira compacta de alto contraste: cruz fina com o meio vazado (tracos
+ * vermelhos com contorno preto) e ponto branco no centro. Com (ox, oy), puxa
+ * uma linha pontilhada discreta da boca da arma ate a mira.
+ */
+export function drawAimReticle(g: CanvasRenderingContext2D, X: number, Y: number, frameN: number, ox?: number, oy?: number): void {
+  const cx = X + 0.5;
+  const cy = Y + 0.5;
+  g.save();
+  if (ox !== undefined && oy !== undefined) {
+    const dx = cx - ox;
+    const dy = cy - oy;
+    const L = Math.hypot(dx, dy);
+    for (let t = 5; t < L - 5; t += 3) {
+      const px = ox + (dx * t) / L;
+      const py = oy + (dy * t) / L;
+      g.fillStyle = 'rgba(0,0,0,.45)';
+      g.fillRect(px - 0.75, py - 0.75, 1.5, 1.5);
+      g.fillStyle = 'rgba(255,255,255,.85)';
+      g.fillRect(px - 0.25, py - 0.25, 0.5, 0.5);
+    }
+  }
+  // respiro leve: o vao do meio abre e fecha meio pixel
+  const gap = 1.6 + (Math.sin(frameN * 0.12) + 1) * 0.25;
+  const len = 2.6;
+  const ticks = (w: number, col: string, ext: number): void => {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.lineCap = 'square';
+    g.beginPath();
+    for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      g.moveTo(cx + ux * (gap - ext), cy + uy * (gap - ext));
+      g.lineTo(cx + ux * (gap + len + ext), cy + uy * (gap + len + ext));
+    }
+    g.stroke();
+  };
+  ticks(2.2, 'rgba(0,0,0,.8)', 0.1);
+  ticks(1, '#ff3a3a', 0);
+  g.fillStyle = 'rgba(0,0,0,.8)';
+  g.fillRect(cx - 1, cy - 1, 2, 2);
+  g.fillStyle = '#fff';
+  g.fillRect(cx - 0.5, cy - 0.5, 1, 1);
+  g.restore();
+}
+
 /** Setinha sobre a unidade da vez. */
 export function drawArrow(g: CanvasRenderingContext2D, X: number, Y: number): boolean {
   if (!spritesReady()) return false;
@@ -274,6 +319,9 @@ export function drawFlagSprite(g: CanvasRenderingContext2D, X: number, Y: number
 /** Balde, barril ou bloco de brinquedo. Base em (X, Y); h = altura no jogo. */
 export function drawPropSprite(g: CanvasRenderingContext2D, type: string, X: number, Y: number, h: number, hurt: boolean): boolean {
   if (!spritesReady()) return false;
+  if (type === 'cone') return drawSprite(g, 'cone', X, Y + 1, { scale: h / hOf('cone'), rot: hurt ? 0.25 : 0 });
+  // castelo de areia: ferido, fica mais baixo (desmanchando)
+  if (type === 'castle') return drawSprite(g, 'castle', X, Y + 1, { scale: (h / hOf('castle')) * (hurt ? 0.85 : 1) });
   const n = type === 'bucket' ? (hurt ? 'bucket-tipped' : 'bucket') : type === 'barrel' ? (hurt ? 'barrel-crushed' : 'barrel') : type === 'block' ? 'block' : null;
   if (!n) return false;
   const base = type === 'bucket' ? 'bucket' : type === 'barrel' ? 'barrel' : 'block';
@@ -318,10 +366,18 @@ export function drawTuft(g: CanvasRenderingContext2D, X: number, Y: number, kind
  */
 export const DECOR: Readonly<Record<string, readonly string[]>> = {
   yard: ['x-cannon', 'x-mortar', 'x-moto', 'x-mg', 'x-prone', 'x-hedgehog', 'x-medic', 'i-ladder', 'cone', 'plank'],
-  sand: ['castle', 'x-hedgehog', 'cone', 'x-prone', 'x-cannon'],
+  sand: ['x-hedgehog', 'x-prone', 'x-cannon', 'x-medic'],
   kitchen: ['plank', 'cone', 'x-mg', 'i-ladder', 'x-moto'],
   bedroom: ['x-mortar', 'x-medic', 'cone', 'x-cannon', 'i-ladder'],
 };
+
+/** Escada do engenheiro, base em (X, Y), com h pixels de altura (o desenho se repete). */
+export function drawLadder(g: CanvasRenderingContext2D, X: number, Y: number, h: number): boolean {
+  if (!spritesReady()) return false;
+  const sh = hOf('i-ladder') * 1.6;
+  for (let y = 0; y < h; y += sh - 1) drawSprite(g, 'i-ladder', X, Math.round(Y + 1 - y), { scale: 1.6 });
+  return true;
+}
 
 export function drawDecor(g: CanvasRenderingContext2D, n: string, X: number, Y: number, flip: boolean): boolean {
   if (!spritesReady()) return false;
@@ -374,4 +430,15 @@ export function texSample(n: string, px: number, py: number, row: number, out: n
   out[1] = t.d[o + 1] ?? 0;
   out[2] = t.d[o + 2] ?? 0;
   return true;
+}
+
+/**
+ * Poeira subindo no pouso, desenhada ATRAS do soldado. O quadro `dust-land`
+ * traz uma silhueta lisa no meio: menor, ela fica escondida pelo soldado de
+ * verdade e so a poeira dos lados aparece. t = quadros desde o pouso.
+ */
+export function drawLandDust(g: CanvasRenderingContext2D, X: number, Y: number, t: number, team: number, facing: number): boolean {
+  if (!spritesReady()) return false;
+  const k = Math.min(1, t / 16);
+  return drawSprite(g, 'dust-land', X, Y + 1, { tint: teamTint(team), flip: facing < 0, scale: 0.7 + k * 0.25, alpha: 1 - k });
 }
