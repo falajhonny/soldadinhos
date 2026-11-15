@@ -58,6 +58,7 @@ export class Hud {
   private bannerLive: { el: HTMLElement; text: string; t: number }[] = [];
   private lastCards = '';
   private lastItems = '';
+  private lastMode = '';
 
   constructor(root: ParentNode) {
     const pick = (id: string): HTMLElement => {
@@ -200,7 +201,10 @@ export class Hud {
     }
     if (m.trim()) {
       this.modeTag.style.display = 'block';
-      this.set(this.modeTag, m);
+      // o caca do porta-avioes aparece desenhado (F-35) no lugar do ✈
+      const jet = icon('jet-icon', 11);
+      const html = jet ? m.split('✈').join(jet) : m;
+      if (html !== this.lastMode) this.modeTag.innerHTML = this.lastMode = html;
     } else {
       this.modeTag.style.display = 'none';
     }

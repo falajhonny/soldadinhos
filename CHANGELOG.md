@@ -1,5 +1,19 @@
 # Changelog
 
+## Em andamento — Caça F-35 no ataque aéreo e no porta-aviões
+
+- Ataque do Rádio: o avião a hélice deu lugar a um F-35 de brinquedo. Ele vem nivelado com rastro
+  de condensação, mergulha, abre o compartimento, solta o míssil em cima do alvo e arremete com
+  pós-combustão e cone de vapor; passando por uma antiaérea, solta flares. A sombra dele corre pelo
+  chão e uma placa de aviso pisca no alvo enquanto ele chega.
+- O míssil do caça cai apagado, acende e voa com a chama piscando.
+- A mira do Rádio virou a mira laser.
+- Porta-aviões: o caça montado é o F-35, parado no convés; incompleto, aparece avariado e meio
+  apagado. Na decolagem corre com pós-combustão, sobe, mergulha com o compartimento aberto e
+  arremete depois do míssil. Explodido no convés, deixa o destroço por alguns segundos.
+- O ✈ da etiqueta do porta-aviões virou o ícone do caça.
+- Tudo isso é só desenho (`src/render/f35Art.ts`): o núcleo do jogo não mudou.
+
 ## Em andamento — Retratos dos soldados, ícones desenhados e mensagens embaixo
 
 ### Mensagens da partida

@@ -44,6 +44,7 @@ export const ICONS: Readonly<Record<string, readonly [number, number, number, nu
   'item-sniper': [312, 112, 34, 34],
   'item-sub': [233, 189, 43, 28],
   'item-tank': [278, 189, 44, 24],
+  'jet-icon': [324, 189, 18, 20],
   'rank-cabo': [391, 112, 41, 34],
   'rank-sargento': [434, 112, 41, 34],
   'rank-soldado': [348, 112, 41, 34],
@@ -55,4 +56,4 @@ export const ICONS: Readonly<Record<string, readonly [number, number, number, nu
 export const ICONS_SIZE: readonly [number, number] = [512, 223];
 
 /** Muda a cada folha nova (vai no endereco da imagem). */
-export const ICONS_VERSION = 'dbf3843c8a';
+export const ICONS_VERSION = '293fed5c36';
