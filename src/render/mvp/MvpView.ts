@@ -20,6 +20,7 @@ import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
 import { drawBoss } from '../bossArt';
 import { drawHandArt, drawKidFaceArt } from '../kidArt';
+import { drawContrail, drawF35, drawFlares, drawJetMissile, drawJetShadow, drawJetWreck, drawLaserMark, drawStrikeWarning, drawVaporCone } from '../f35Art';
 import { NEW_THEMES, drawDark, drawGadgets, drawGadgetsTop, drawModeMarks, drawRails, drawSceneBack, drawSceneFront } from '../sceneArt';
 import { SCALE, drawNineSlice, drawSprite, spritePixels, spritesReady } from '../sprites';
 import { drawBackpack, drawBuildGhost, drawBullet, drawCanopy, drawCrateSprite, drawDigMarker, drawLandedChute, drawParaCrate, drawParaSoldier, drawPlaneShadow, drawPlaneSprite, drawProjSprite, drawSoldier, drawSubBuried, drawSubSprite, drawTankBuried, drawTankSprite, drawVehicleUnit, drawWrench } from '../spriteDraw';
@@ -356,6 +357,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
 
   // ===================== ESTADO (espelho do World no formato do MVP) =====================
   const BOMBER_V = 3, BOMBER_Y = 36; let bombers = [], bomberSeen = new Map();
+  // caca explodido no convoo: o destroco fica um tempo (so desenho)
+  let jetWrecks = []; const jetPrev = [0, 0];
   let units = [], structs = [], projs = [], tanks = [], crates = [], vest = null, planes = [], balls = [], wets = [], hide = null, boss = null, flames = [], fires = [], props = [], flags = [];
   const fx = w.fx;
   let parts = fx.parts, booms = fx.booms, tracers = fx.tracers, pops = fx.pops, smokes = fx.smokes;
@@ -626,8 +629,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     } else { drawKidFace(cx, cy); if (NEW_THEMES.has(game.theme)) drawSceneFront(ctx, game.theme, cx, cy, VW, VH); else drawThemeFront(cx, cy); }
     drawKidFingers(cx, cy);
     for (const p of planes) drawPlane(p, cx, cy);
-    for (const p of projs) if (p.delay > 0 && p.bomberDir) drawBomber(p.x - p.bomberDir * BOMBER_V * p.delay, p.bomberDir, cx, cy, true);
-    for (const b of bombers) drawBomber(b.x, b.dir, cx, cy, false);
+    for (const p of projs) if (p.delay > 0 && p.bomberDir) drawBomber(p.x - p.bomberDir * BOMBER_V * p.delay, p.bomberDir, cx, cy, true, p.delay);
+    for (const b of bombers) drawBomber(b.x, b.dir, cx, cy, false, b.t);
     drawStreaks(0.35);
     for (const t of tanks) drawTank(t, cx, cy, true);
     for (const o of decor) { const X = o.x - cx; if (X > -40 && X < VW + 40) drawDecor(ctx, o.n, X, o.y - cy, o.flip); }
@@ -662,7 +665,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     drawTargeting(cx, cy);
     drawPreview(cx, cy);
     for (const p of projs) {
-      if (p.delay > 0) continue; const X = Math.round(p.x - cx), Y = Math.round(p.y - cy);
+      if (p.delay > 0) { if (p.bomberDir) drawStrikeWarning(ctx, Math.round(p.x - cx), surfaceAt(p.x) - cy - 12, frameN); continue; } const X = Math.round(p.x - cx), Y = Math.round(p.y - cy);
+      if ((p.bomberDir || p.jet) && drawJetMissile(ctx, X, Y, p.vx, p.vy, p.age, frameN)) continue;
       if (p.type !== 'grenade' && drawProjSprite(ctx, p.bomberDir ? 'bomb' : p.type, X, Y, p.vx, p.vy, frameN)) continue;
       if (p.type === 'grenade') {
         if (!drawProjSprite(ctx, 'grenade', X, Y, p.vx, p.vy, frameN)) { ctx.fillStyle = '#10281a'; ctx.fillRect(X - 1, Y - 1, 3, 4); ctx.fillStyle = '#3f8f37'; ctx.fillRect(X, Y, 1, 2); ctx.fillStyle = '#b2ec98'; ctx.fillRect(X, Y, 1, 1); ctx.fillStyle = '#aaa'; ctx.fillRect(X, Y - 2, 1, 1); }
@@ -738,7 +742,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     }
     if (tX == null) return; const tx = Math.round(tX - cx);
     ctx.fillStyle = col; for (let y = 0; y < VH; y += 6) ctx.fillRect(tx, y + (frameN >> 2) % 6, 1, 3);
-    const ty = surfaceAt(tX) - cy; if (drawTargetMark(ctx, tx, ty, frameN)) return; ctx.fillRect(tx - 3, ty - 8, 7, 1); ctx.fillRect(tx - 2, ty - 7, 5, 1); ctx.fillRect(tx - 1, ty - 6, 3, 1); ctx.fillRect(tx, ty - 5, 1, 1);
+    const ty = surfaceAt(tX) - cy; if (!game.paraMode && drawLaserMark(ctx, tx, ty - 5, frameN)) return; if (drawTargetMark(ctx, tx, ty, frameN)) return; ctx.fillRect(tx - 3, ty - 8, 7, 1); ctx.fillRect(tx - 2, ty - 7, 5, 1); ctx.fillRect(tx - 1, ty - 6, 3, 1); ctx.fillRect(tx, ty - 5, 1, 1);
     const r = 4 + ((frameN >> 2) % 3); ctx.strokeStyle = col; ctx.strokeRect(tx - r + .5, ty - r + .5 - 1, r * 2, r * 2);
   }
   // mochila a jato (nas costas, chama ao subir, combustivel e a linha do meio) e a pa cavando
@@ -869,7 +873,30 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     ctx.fillStyle = frameN % 4 < 2 ? '#cccccc' : '#888888'; ctx.fillRect(13, -5 + (frameN % 3), 1, 9 - (frameN % 3) * 2);
     ctx.restore();
   }
-  function drawBomber(x, d, cx, cy, loaded) {
+  /**
+   * Caca do ataque aereo do radio (F-35). `t`: com o missil ainda no caca, os
+   * quadros que faltam para soltar; depois, os quadros desde que soltou.
+   * Vem nivelado com o rastro, mergulha, abre o compartimento, solta e arremete
+   * com pos-combustao e cone de vapor; passando pela antiaerea, solta flares.
+   */
+  function drawStrikeJet(x, d, cx, cy, loaded, t) {
+    let yy = BOMBER_Y, pose, burner = 0, vapor = 0;
+    if (loaded) pose = t > 30 ? 'level' : t > 14 ? 'dive' : t > 4 ? 'bay' : 'drop';
+    else {
+      pose = t < 8 ? 'dive' : t < 40 ? 'climb' : 'ascend';
+      const up = Math.max(0, t - 8); yy -= up * 0.35 + up * up * 0.01;
+      burner = t >= 8 ? 1 : 0; vapor = t >= 8 && t < 26 ? 1 - (t - 8) / 18 : 0;
+    }
+    const X = Math.round(x - cx), Y = Math.max(Math.round(yy - cy), -20); if (X < -50 || X > VW + 50) return true;
+    const gy = surfaceAt(x); drawJetShadow(ctx, X, gy - cy, d, 0.3 * Math.max(0.35, 1 - (gy - yy) / 260));
+    if (pose === 'level') drawContrail(ctx, X, Y + 1, d, 46, 0.55);
+    if (!loaded && structs.some((s) => s.alive && Math.abs(s.x - x) < 90)) drawFlares(ctx, X, Y, d, frameN);
+    if (!drawF35(ctx, pose, X, Y, d, frameN, { burner })) return false;
+    if (vapor > 0) drawVaporCone(ctx, X, Y, d, vapor);
+    return true;
+  }
+  function drawBomber(x, d, cx, cy, loaded, t) {
+    if (drawStrikeJet(x, d, cx, cy, loaded, t)) return;
     const X = Math.round(x - cx), Y = Math.round(BOMBER_Y - cy); if (X < -40 || X > VW + 40) return;
     if (spritesReady()) {
       const YY = Math.max(Y, -20);
@@ -940,16 +967,41 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     for (const team of [0, 1]) {
       const T = w.teams[team], n = T.jetParts || 0;
       if (T.jetAway || n <= 0) continue;
-      const X = Math.round(CARRIER.jetX[team] - cx), Y = CARRIER.deck - 1 - cy;
-      jetSprite(X, Y - 2, team === 0 ? 1 : -1, team, n < CARRIER.jetParts, true);
-      if (n < CARRIER.jetParts) drawNum(n + '/' + CARRIER.jetParts, X, Y - 14, '#e8e8e8');
-      else if ((T.jetCool || 0) > 0 && frameN % 40 < 20) drawNum('..', X, Y - 14, '#ffd040');
+      const X = Math.round(CARRIER.jetX[team] - cx), Y = CARRIER.deck - 1 - cy, dir = team === 0 ? 1 : -1;
+      // F-35 parado no convoo; incompleto, aparece avariado e meio apagado
+      const art = drawF35(ctx, n < CARRIER.jetParts ? 'hit' : 'level', X, Y - 5, dir, 5, { alpha: n < CARRIER.jetParts ? 0.55 : 1 });
+      if (!art) jetSprite(X, Y - 2, dir, team, n < CARRIER.jetParts, true);
+      const ly = art ? Y - 18 : Y - 14;
+      if (n < CARRIER.jetParts) drawNum(n + '/' + CARRIER.jetParts, X, ly, '#e8e8e8');
+      else if ((T.jetCool || 0) > 0 && frameN % 40 < 20) drawNum('..', X, ly, '#ffd040');
     }
+    for (const k of jetWrecks) drawJetWreck(ctx, Math.round(k.x - cx), CARRIER.deck - 1 - cy, k.dir, Math.min(1, k.t / 60));
     const J = w.jet;
     if (J) {
-      const X = Math.round(J.x - cx), Y = Math.round(J.y - cy);
-      ctx.fillStyle = frameN % 4 < 2 ? '#ffb040' : '#fff0a0'; ctx.fillRect(X - J.dir * 17 - (J.dir < 0 ? 0 : 3), Y - 4, 4, 2);
-      jetSprite(X, Y, J.dir, J.team, false, false);
+      const X = Math.round(J.x - cx);
+      // corrida no convoo, subida, rasante, mergulho com o compartimento aberto,
+      // missil e arremetida (a subida depois de soltar e so desenho)
+      const onDeck = J.y >= CARRIER.deck - 5, climbing = !onDeck && J.y > CARRIER.deck - 42 + 0.5;
+      const ahead = (J.tx - J.x) * J.dir;
+      let pose = 'level', burner = 0, vapor = 0, yo = 0;
+      if (onDeck) burner = Math.min(1, J.vx / 2.5);
+      else if (climbing) { pose = 'climb'; burner = 1; }
+      else if (!J.dropped) pose = ahead > 70 ? 'level' : ahead > 26 ? 'dive' : 'bay';
+      else {
+        const past = -ahead; pose = past < 12 ? 'dive' : past < 60 ? 'climb' : 'ascend';
+        if (past >= 12) { burner = 1; const up = past - 12; yo = -(up * 0.25 + up * up * 0.004); }
+        vapor = past >= 12 && past < 50 ? 1 - (past - 12) / 38 : 0;
+      }
+      const Y = Math.max(-20, Math.round(J.y - 4 + yo - cy));
+      if (!onDeck) { const gy = surfaceAt(J.x); drawJetShadow(ctx, X, gy - cy, J.dir, 0.28); }
+      if (pose === 'level' && !onDeck) drawContrail(ctx, X, Y + 1, J.dir, 40, 0.5);
+      if (!onDeck && structs.some((s) => s.alive && s.team !== J.team && Math.abs(s.x - J.x) < 80)) drawFlares(ctx, X, Y, J.dir, frameN);
+      if (drawF35(ctx, pose, X, Y, J.dir, frameN, { burner })) { if (vapor > 0) drawVaporCone(ctx, X, Y, J.dir, vapor); }
+      else {
+        const Y0 = Math.round(J.y - cy);
+        ctx.fillStyle = frameN % 4 < 2 ? '#ffb040' : '#fff0a0'; ctx.fillRect(X - J.dir * 17 - (J.dir < 0 ? 0 : 3), Y0 - 4, 4, 2);
+        jetSprite(X, Y0, J.dir, J.team, false, false);
+      }
     }
   }
 
@@ -1469,9 +1521,12 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     if (projs.some((p) => p.type === 'missile' || p.type === 'shell' || p.type === 'smissile')) kidMood('tense', 20);
     { const f = projs.find((p) => !(p.delay > 0)); const tx = f ? f.x : (cam.x + VW / 2), ty = f ? f.y : (cam.y + VH * 0.6); const fx2 = W / 2, fyy = cam.y + 20; const dx = tx - fx2, dy = ty - fyy, l = Math.hypot(dx, dy) || 1; kidState.lx += (dx / l * 4 - kidState.lx) * 0.08; kidState.ly += (Math.min(1, dy / l) * 3 - kidState.ly) * 0.08; }
     // bombardeiro do radio: quando o missil cai, o aviao segue viagem
-    for (const p of projs) if (p.bomberDir) { if (p.delay > 0) bomberSeen.set(p.id, p.bomberDir); else if (bomberSeen.has(p.id)) { bombers.push({ x: p.x, dir: p.bomberDir }); bomberSeen.delete(p.id); } }
+    for (const p of projs) if (p.bomberDir) { if (p.delay > 0) bomberSeen.set(p.id, p.bomberDir); else if (bomberSeen.has(p.id)) { bombers.push({ x: p.x, dir: p.bomberDir, t: 0 }); bomberSeen.delete(p.id); } }
     if (bomberSeen.size && !projs.some((p) => bomberSeen.has(p.id))) bomberSeen.clear();
-    for (const b of bombers) b.x += b.dir * BOMBER_V; bombers = bombers.filter((b) => b.x > -60 && b.x < W + 60);
+    for (const b of bombers) { b.x += b.dir * BOMBER_V; b.t++; } bombers = bombers.filter((b) => b.x > -60 && b.x < W + 60 && b.t < 200);
+    // caca do porta-avioes destruido no convoo (as pecas voltam a 0 sem ele ter decolado)
+    if (w.carrier) for (const team of [0, 1]) { const T = w.teams[team], n = T.jetParts || 0; if (jetPrev[team] >= CARRIER.jetParts && n === 0 && !T.jetAway) jetWrecks.push({ x: CARRIER.jetX[team], dir: team === 0 ? 1 : -1, t: 300 }); jetPrev[team] = n; }
+    for (const k of jetWrecks) k.t--; jetWrecks = jetWrecks.filter((k) => k.t > 0);
     // camera (MVP)
     let tgt = null;
     const fp = projs.find((p) => !(p.delay > 0));

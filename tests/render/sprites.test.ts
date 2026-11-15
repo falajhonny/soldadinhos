@@ -31,7 +31,7 @@ import { drawHandArt, drawKidFaceArt } from '../../src/render/kidArt';
 const ROLES = ['rifle', 'grenade', 'bazooka', 'radio', 'medic', 'engineer', 'sniper', 'flamer'];
 
 /** Arquivos que desenham com o atlas. */
-const DRAW_SRC = ['src/render/spriteDraw.ts', 'src/render/spriteFx.ts', 'src/render/mvp/MvpView.ts', 'src/render/sceneArt.ts', 'src/render/kidArt.ts'];
+const DRAW_SRC = ['src/render/spriteDraw.ts', 'src/render/spriteFx.ts', 'src/render/mvp/MvpView.ts', 'src/render/sceneArt.ts', 'src/render/kidArt.ts', 'src/render/f35Art.ts'];
 
 /** Quadros montados por partes na hora: prefixo -> molde no codigo. */
 const PARTS: readonly [string, string][] = [

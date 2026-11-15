@@ -225,6 +225,8 @@ nomes de cada folha ficam em `art/sheets.json`.
 | `retratos.jpg` | Retrato normal e "em ação" das 8 funções: cartões da partida, escolha do esquadrão e XP da campanha. |
 | `icones-itens.jpg` | Arma de cada cartão e os itens da mochila (paraquedas, mochila a jato, pá, peças). |
 | `insignias.jpg` | Doutrinas, patentes e a estrela da vitória. |
+| `f35.jpg` | Poses do caça F-35 (nivelado, mergulho, compartimento aberto, soltando, arremetida, subida, avariado): ataque aéreo do Rádio e porta-aviões (`src/render/f35Art.ts`). |
+| `f35-efeitos.jpg` | Míssil (caindo, acendendo, voando), pós-combustão, cone de vapor, flares, rastro de condensação, sombra, mira laser, aviso de ataque, destroço e o ícone do caça. |
 
 O pipeline ganhou opções por folha: `boxes` com `notrim` (o quadro guarda o tamanho da caixa, para o
 encaixe ficar conhecido), `key` (cor de fundo extra, como a pele atrás dos olhos), `recolor` (pinta
