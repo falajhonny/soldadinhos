@@ -34,6 +34,7 @@ import { BOSSES, type BossId } from './data/bosses';
 import { nameOf } from './ui/album';
 import { loadToySoldiers } from './ui/toySoldier';
 import { loadSprites } from './render/sprites';
+import { loadBackgrounds } from './render/bgArt';
 import { ATLAS_VERSION } from './render/spriteAtlas';
 
 declare global {
@@ -369,6 +370,7 @@ class App {
   async run(): Promise<void> {
     // desenhos dos soldadinhos, veiculos e caixas (enquanto carrega, vale o desenho antigo)
     void loadSprites(`${import.meta.env.BASE_URL}sprites/atlas.png?v=${ATLAS_VERSION}`);
+    void loadBackgrounds(import.meta.env.BASE_URL);
     if (!this.introShown) {
       this.introShown = true;
       await playIntro({ soundLocked: () => (this.audio.music || this.audio.sound) && !this.audio.running });

@@ -787,6 +787,70 @@
         font-family: ui-monospace, Menlo, Consolas, monospace;
         font-size: 10px;
       }
+      /* previa do mapa na escolha de esquadrao: ilustracao 16:9, nome por cima e setas */
+      .menu .mapprev {
+        position: relative;
+        margin: 6px 0 6px;
+        border: 3px solid #2a2a2a;
+        border-radius: 6px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        background: #1c1f2b;
+        box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+      }
+      .menu .mapprev img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        image-rendering: auto;
+        user-select: none;
+      }
+      .menu .mapprev::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background: linear-gradient(180deg, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0) 75%, rgba(0, 0, 0, 0.35) 100%);
+      }
+      .menu .mapprev-name {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 7px;
+        z-index: 1;
+        text-align: center;
+        color: #fff;
+        font-size: 10px;
+        letter-spacing: 1px;
+        text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+        pointer-events: none;
+      }
+      .menu .mapprev-arrow {
+        position: absolute;
+        top: 50%;
+        z-index: 1;
+        transform: translateY(-50%);
+        width: 30px;
+        height: 30px;
+        border: 2px solid #000;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.85);
+        color: #202020;
+        font-size: 11px;
+        line-height: 1;
+        cursor: pointer;
+        padding: 0;
+      }
+      .menu .mapprev-arrow.l {
+        left: 6px;
+      }
+      .menu .mapprev-arrow.r {
+        right: 6px;
+      }
+      .menu .mapprev-arrow:active {
+        transform: translateY(-50%) scale(0.92);
+      }
       .dialog-box {
         font-size: 9px;
         line-height: 1.8;

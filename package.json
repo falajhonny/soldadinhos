@@ -16,7 +16,9 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write \"src/**/*.{ts,json}\" \"tests/**/*.ts\"",
     "cap:sync": "cap sync",
-    "sprites": "node scripts/sprites.mjs"
+    "sprites": "node scripts/sprites.mjs",
+    "previews": "node scripts/make-previews.mjs",
+    "backgrounds": "node scripts/make-backgrounds.mjs"
   },
   "dependencies": {
     "peerjs": "^1.5.4"
