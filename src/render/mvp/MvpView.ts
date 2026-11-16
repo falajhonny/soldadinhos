@@ -18,6 +18,7 @@ import { AIR, DIRT, GRASS, STEEL, SCORCH, SAND, WOOD, TILE, BRICK, MUD } from '.
 import { colorFor as coreColorFor } from '../../core/colors';
 import { CARRIER } from '../../data/carrier';
 import { hash } from '../../core/terrain';
+import { drawBgBack, drawBgFront } from '../bgArt';
 import { drawBoss } from '../bossArt';
 import { drawHandArt, drawKidFaceArt } from '../kidArt';
 import { drawContrail, drawF35, drawFlares, drawJetMissile, drawJetShadow, drawJetWreck, drawLaserMark, drawStrikeWarning, drawVaporCone } from '../f35Art';
@@ -573,6 +574,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     { const X = Math.round(200 + bx), Y = Math.round(30 + by); ctx.fillStyle = '#b0cce6'; ctx.fillRect(X, Y, 6, 50); ctx.fillRect(X - 8, Y + 48, 22, 16); }
   }
   function drawIndoorBack(cx, cy) {
+    // parede desenhada (prévia do mapa); sem ela, a parede feita por código
+    if (drawBgBack(ctx, game.theme, cx, Math.round(92 - cy * 0.5), VW)) return;
     const k = game.theme === 'kitchen'; const px = -cx * 0.3, py = -cy * 0.3;
     ctx.fillStyle = k ? '#e9e1cf' : '#cbbbe6'; ctx.fillRect(0, 0, VW, VH);
     if (k) {
@@ -589,7 +592,8 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
   }
   function drawThemeFront(cx, cy) {
     const fy = Math.round(92 - cy * 0.5); const fx2 = -cx * 0.55;
-    if (game.theme === 'sand') {
+    if (game.theme === 'sand' && drawBgFront(ctx, 'sand', cx, fy, VW, VH)) { /* borda de tabua desenhada */ }
+    else if (game.theme === 'sand') {
       ctx.fillStyle = '#8a5a30'; ctx.fillRect(0, fy, VW, 10); ctx.fillStyle = '#b07840'; ctx.fillRect(0, fy + 1, VW, 7); ctx.fillStyle = '#d09a58'; ctx.fillRect(0, fy + 1, VW, 1); ctx.fillStyle = '#7a4a24'; for (let x = Math.floor(fx2 % 30) - 30; x < VW; x += 30) ctx.fillRect(x, fy + 2, 1, 6);
       ctx.fillStyle = 'rgba(176,140,90,.35)'; ctx.fillRect(0, fy + 10, VW, VH);
     } else if (game.theme === 'kitchen') {
@@ -614,7 +618,7 @@ export function createMvpView(deps: MvpViewDeps): MvpView {
     const bx = -cx * 0.3, by = -cy * 0.3;
     if (game.weatherNow === 'sol' || game.weatherNow === 'vendaval') { const sx2 = Math.round(VW - 40 - cx * 0.03), sy2 = Math.round(26 - cy * 0.1); ctx.globalAlpha = 0.25; disk(sx2, sy2, 16, '#fff8c8'); ctx.globalAlpha = 0.5; disk(sx2, sy2, 11, '#fff4b0'); ctx.globalAlpha = 1; disk(sx2, sy2, 8, '#fff8d8'); }
     if (game.theme === 'kitchen' || game.theme === 'bedroom') drawIndoorBack(cx, cy);
-    else if (game.theme === 'sand') { drawBeachBack(cx, cy); }
+    else if (game.theme === 'sand') { if (!drawBgBack(ctx, 'sand', cx, Math.round(92 - cy * 0.5), VW)) drawBeachBack(cx, cy); }
     else if (NEW_THEMES.has(game.theme)) drawSceneBack(ctx, game.theme, cx, cy, VW, VH, frameN);
     if (game.theme === 'yard') {
       [[40, 40, '#a8c8e8', 'A'], [150, 30, '#b8d0ea', 'B'], [300, 46, '#a8c8e8', 'C'], [420, 36, '#b8d0ea', 'D']].forEach(([x, y, c, l]) => {
