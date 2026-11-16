@@ -1,0 +1,47 @@
+{
+  "_doc": "Camadas de fundo da partida recortadas das ilustracoes (scripts/make-backgrounds.mjs). Retangulos [x, y, w, h] na imagem de origem; scale leva a origem para 2x a resolucao do jogo. Cada recorte vira um par normal + espelhado, para repetir sem emenda.",
+  "themes": {
+    "sand": {
+      "src": "previews/02-caixa-de-areia.jpg",
+      "scale": 0.42,
+      "back": [
+        430,
+        0,
+        660,
+        296
+      ],
+      "front": [
+        165,
+        333,
+        355,
+        66
+      ],
+      "cap": [
+        "#7a3e30",
+        "#b8705a"
+      ]
+    },
+    "kitchen": {
+      "src": "previews/03-cozinha.jpg",
+      "scale": 0.42,
+      "backScale": 0.7,
+      "back": [
+        0,
+        0,
+        1376,
+        280
+      ]
+    },
+    "bedroom": {
+      "src": "previews/04-quarto.jpg",
+      "scale": 0.42,
+      "backScale": 0.85,
+      "back": [
+        0,
+        0,
+        1376,
+        232
+      ]
+    }
+  }
+}

@@ -28,3 +28,26 @@ describe('prévias dos mapas', () => {
     expect([...ids].sort()).toEqual([...MAP_PREVIEWS].sort());
   });
 });
+
+describe('camadas de fundo da partida', () => {
+  it('cada camada listada existe e é JPEG', async () => {
+    const { BG_LAYERS } = await import('../../src/render/bgList');
+    expect(BG_LAYERS.length).toBeGreaterThan(0);
+    for (const n of BG_LAYERS) {
+      const b = readFileSync(`public/bg/${n}.jpg`);
+      expect([b[0], b[1]], n).toEqual([0xff, 0xd8]);
+    }
+  });
+
+  it('cada tema do art/backgrounds.json gerou a camada de trás', async () => {
+    const { BG_LAYERS } = await import('../../src/render/bgList');
+    const cfg = JSON.parse(readFileSync('art/backgrounds.json', 'utf8')) as {
+      themes: Record<string, { src: string; front?: number[] }>;
+    };
+    for (const [t, c] of Object.entries(cfg.themes)) {
+      expect(existsSync(`art/${c.src}`), c.src).toBe(true);
+      expect(BG_LAYERS).toContain(`${t}-back`);
+      if (c.front) expect(BG_LAYERS).toContain(`${t}-front`);
+    }
+  });
+});
