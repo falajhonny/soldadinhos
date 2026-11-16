@@ -17,6 +17,7 @@ import { mountKid, type KidMood } from './kidScene';
 import { nameOf, stickerCanvas } from './album';
 import { albumProgress, allStickers, parseKey, VARIANTS, type Album } from '../core/album';
 import { BOSSES, BOSS_ORDER, type BossId } from '../data/bosses';
+import { MAP_PREVIEWS, MAP_PREVIEWS_VERSION } from './mapPreviews';
 
 const MODES: readonly GameMode[] = ['mata', 'vip', 'rei', 'bandeira', 'missao', 'territorio', 'resgate', 'forte'];
 const WEATHERS: readonly (Weather | 'aleatorio')[] = ['aleatorio', 'sol', 'chuva', 'vendaval', 'noite'];
@@ -45,6 +46,18 @@ export interface SquadView {
 export interface SquadChoice {
   squad: RoleId[];
   options: MenuOptions;
+}
+
+/** Cartao com a ilustracao do mapa e setas para trocar; vazio se o mapa ainda nao tem previa. */
+function mapPreview(id: MapId): string {
+  if (!MAP_PREVIEWS.includes(id)) return '';
+  const nome = MAPS[id].nome;
+  return `<div class="mapprev">
+    <img src="./ui/mapas/${id}.jpg?v=${MAP_PREVIEWS_VERSION}" alt="${nome}" width="640" height="360" draggable="false">
+    <span class="mapprev-name">${nome}</span>
+    <button class="mapprev-arrow l" data-mapstep="-1" aria-label="Mapa anterior">◀</button>
+    <button class="mapprev-arrow r" data-mapstep="1" aria-label="Próximo mapa">▶</button>
+  </div>`;
 }
 
 /** Descricao do mapa, com o clima fixo quando houver. */
@@ -204,6 +217,7 @@ export class Menu {
           ${view.setup ? cycle('mode', t('menu.modo'), t(`modos.${options.mode}`)) : ''}
           ${view.setup ? `<div class="desc">${t(`modos.${options.mode}Desc`)}</div>` : ''}
           ${view.setup ? cycle('weather', t('menu.clima'), options.weather === 'aleatorio' ? t('menu.aleatorio') : t(`clima.${options.weather}`)) : ''}
+          ${view.setup ? mapPreview(options.map) : ''}
           ${view.setup ? cycle('map', t('menu.mapa'), MAPS[options.map].nome) : ''}
           ${view.setup ? `<div class="desc">${mapDesc(options.map)}</div>` : ''}
           ${view.setup ? cycle('vest', '🦺 COLETE', options.vest ? 'LIGADO' : 'DESLIGADO') : ''}
@@ -239,6 +253,14 @@ export class Menu {
             } else if (k === 'diff') {
               options.difficulty = ((options.difficulty + 1) % 3) as DifficultyId;
             }
+            render();
+          });
+        });
+        this.overlay.querySelectorAll<HTMLElement>('[data-mapstep]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const n = SKIRMISH_MAPS.length;
+            const i = SKIRMISH_MAPS.indexOf(options.map);
+            options.map = SKIRMISH_MAPS[(i + Number(el.dataset.mapstep) + n) % n] ?? options.map;
             render();
           });
         });
